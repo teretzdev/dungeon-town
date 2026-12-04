@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dungeon variants</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, #12171d 0%, #05070a 70%);
+    color: #cfd8e3;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 34px;
+    padding: 34px 20px 60px;
+    box-sizing: border-box;
+  }
+  h1 {
+    font-size: 15px;
+    letter-spacing: .34em;
+    text-transform: uppercase;
+    font-weight: 500;
+    color: #7d8a99;
+    margin: 0;
+  }
+  figure { margin: 0; width: 100%; max-width: 1600px; }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    box-shadow: 0 26px 70px rgba(0,0,0,.75), 0 0 0 1px rgba(140,170,200,.09);
+  }
+  figcaption {
+    margin-top: 12px;
+    font-size: 12.5px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: #6d7a88;
+    text-align: center;
+  }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  @media (max-width: 760px) { .two, .three { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <h1>Made in Blender</h1>
+
+  <figure>
+    <img src="dungeon-manor-blender.jpg?v=5" alt="Cycles render of the Royal Manor dungeon, with hand-carved stone walls at the gate and apse">
+    <figcaption>The Royal Manor — carved stone at the gate and apse, procedural erosion elsewhere</figcaption>
+  </figure>
+  <p style="margin:-18px 0 0;font-size:12px;letter-spacing:.14em;text-transform:uppercase">
+    <a href="dungeon-manor.blend" style="color:#9fb6c9">Download the .blend</a>
+    &nbsp;·&nbsp;
+    <a href="dungeon-manor.glb" style="color:#9fb6c9">Download the .glb</a>
+  </p>
+
+  <div class="two" style="margin-top:34px">
+    <figure>
+      <img src="dungeon-manor-nave.jpg?v=1" alt="Eye-level view down the nave of the Royal Manor, past stone columns and coursed walls to the apse steps">
+      <figcaption>Low in the nave — down the aisle to the apse</figcaption>
+    </figure>
+    <figure>
+      <img src="dungeon-manor-garden.jpg?v=1" alt="Eye-level view into the garden court, with the stone fountain, kerbed moss beds and torchlit walls">
+      <figcaption>Into the garden court — fountain and kerbed beds</figcaption>
+    </figure>
+  </div>
+
+  <h1 style="margin-top:10px">The town square</h1>
+
+  <figure>
+    <img src="dungeon-town-blender.jpg?v=7" alt="Cycles render of a walled town: a circular paved square with a wide stone fountain at its centre, a colossal bearded founder statue with a carved face and a raised fist standing on its pedestal, six houses with slate hipped roofs and chimneys and three roofless ruins ringing it, and an outer wall with four gates">
+    <figcaption>The town square — the ring plan reopened as a market square, the fountain at its centre, roofed houses and roofless ruins arranged around it</figcaption>
+  </figure>
+  <p style="margin:-18px 0 0;font-size:12px;letter-spacing:.14em;text-transform:uppercase">
+    <a href="dungeon-town.blend" style="color:#9fb6c9">Download the .blend</a>
+    &nbsp;·&nbsp;
+    <a href="dungeon-town.glb" style="color:#9fb6c9">Download the .glb</a>
+  </p>
+
+  <figure style="margin-top:26px">
+    <img src="dungeon-town-square.jpg?v=7" alt="Eye-level view across the paved square towards the fountain, the colossal bearded founder statue on its pedestal, the bronze plaque standing in the water, and the slate roofs, chimneys and house doorways with the gate towers beyond">
+    <figcaption>On the paving — the fountain and its founder, the plaque in the water, slate roofs closing the square, the gate beyond</figcaption>
+  </figure>
+
+  <figure style="margin-top:26px">
+    <img src="dungeon-town-statue.png?v=1" alt="Close view of the colossal founder statue: the scanned bearded head above a carved torso, draped cape, closed fists, and legs with knee and calf carved in wet limestone">
+    <figcaption>The founder, close up — the scanned head on the rebuilt body: torso, cape, fists and legs</figcaption>
+  </figure>
+
+  <figure style="margin-top:26px">
+    <img src="dungeon-town-plan.jpg?v=7" alt="Straight-down orthographic plan of the town square: a circular paved plaza with a great round fountain basin and its statue at the centre, six roofed houses and three roofless ruins arranged round it in a ring, and an outer wall with four gate towers">
+    <figcaption>Straight down — the same ring, now houses and ruins around the square</figcaption>
+  </figure>
+  <p style="margin:0;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#55616e;text-align:center">
+    The founder's head is built on a head scan by Lee Perry-Smith (Infinite-Realities), CC BY 3.0
+  </p>
+
+  <h1 style="margin-top:10px">The connected level</h1>
+
+  <figure style="max-width:1600px">
+    <a href="level-3d.html" style="display:inline-block;margin:0 auto 26px;padding:12px 22px;border:1px solid rgba(160,200,240,.5);border-radius:3px;color:#dfeaf6;text-decoration:none;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;background:rgba(120,160,200,.14)">Open the 3D models &rarr;</a>
+  </figure>
+
+  <figure>
+    <img src="knot-v3-layout.jpg?v=1" alt="Three different dungeons in three circular arenas joined by stone causeways, with carved doorway portals">
+    <figcaption>Three dungeons, two causeways each, joined in a triangle</figcaption>
+  </figure>
+
+  <h1 style="margin-top:10px">The five dungeons</h1>
+
+  <div class="three">
+    <figure>
+      <img src="dungeon-crossroads.jpg?v=1" alt="Dungeon laid out as a branching crossroads with four galleries">
+      <figcaption>I — The Crossroads</figcaption>
+    </figure>
+    <figure>
+      <img src="dungeon-spiral.jpg?v=1" alt="Dungeon laid out as a spiral coiling around a central sinkhole">
+      <figcaption>II — The Spiral</figcaption>
+    </figure>
+    <figure>
+      <img src="dungeon-twinloops.jpg?v=1" alt="Dungeon laid out as two loops crossing in a figure of eight">
+      <figcaption>III — The Twin Loops</figcaption>
+    </figure>
+    <figure>
+      <img src="dungeon-symmetric.jpg?v=1" alt="Dungeon laid out as a symmetrical walled keep with a great hall at the top and two mirrored wings of cells around a courtyard">
+      <figcaption>IV — The Mirror Keep</figcaption>
+    </figure>
+    <figure>
+      <img src="dungeon-manor.jpg?v=1" alt="Dungeon laid out as a walled manor with a round library tower, long columned hall, royal chambers, gated stair and garden court">
+      <figcaption>V — The Royal Manor</figcaption>
+    </figure>
+  </div>
+
+  <h1 style="margin-top:10px">Where it started</h1>
+
+  <figure>
+    <img src="cavern-3d-traced.jpg?v=8" alt="3D cavern built from the drawn map">
+    <figcaption>Cavern — layout traced from the parchment</figcaption>
+  </figure>
+
+  <div class="two">
+    <figure>
+      <img src="maze-3d-v3.jpg" alt="Maze diorama">
+      <figcaption>Maze</figcaption>
+    </figure>
+    <figure>
+      <img src="cavern-3d-kraken.jpg?v=3" alt="Cavern with kraken in the sunken grotto">
+      <figcaption>Cavern — kraken's second lair</figcaption>
+    </figure>
+  </div>
+</body>
+</html>
