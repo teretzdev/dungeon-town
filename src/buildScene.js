@@ -3,6 +3,7 @@ import { POLY, GATES, TOWERS, buildRampart, WALL_BASE } from "./mapWall.js";
 import { BaleField } from "./carBale.js";
 import { buildGround, buildInterior } from "./props.js";
 import { buildMoat, buildBridges, buildGatehouses, buildCranes, buildWatchtowers, buildMounds } from "./stronghold.js";
+import { buildWarMachines } from "./warMachines.js";
 import { makeMaterials } from "./materials.js";
 
 /**
@@ -10,10 +11,14 @@ import { makeMaterials } from "./materials.js";
  * the crushed-car rampart with its gates, gate trucks, bridges, cranes,
  * watchtowers and stock. Shared by the live scene and the GLB exporter so both
  * always match.
+ *
+ * `variant: "war"` keeps the same circuit but garrisons it: a .50 cal on every
+ * bastion, armoured gun trucks, flamethrowers across two gates and heavier
+ * cranes working the yard.
  */
-export function buildSite({ groundSize = 2400 } = {}) {
+export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
   const root = new THREE.Group();
-  root.name = "riverwatch-salvage";
+  root.name = variant === "war" ? "riverwatch-war-party" : "riverwatch-salvage";
 
   const mats = makeMaterials();
   const field = new BaleField();
@@ -28,7 +33,12 @@ export function buildSite({ groundSize = 2400 } = {}) {
   buildWatchtowers(root, mats, POLY, WALL_BASE);
   buildInterior(root, field, POLY, GATES, mats, { baseY: WALL_BASE });
 
+  let war = null;
+  if (variant === "war") {
+    war = buildWarMachines(root, field, mats, POLY, GATES, TOWERS, WALL_BASE);
+  }
+
   field.build(root, mats);
 
-  return { root, mats, field };
+  return { root, mats, field, war };
 }

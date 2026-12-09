@@ -81,5 +81,23 @@ export function makeMaterials() {
       metalness: 0.38,
       roughness: 0.66,
     }),
+    // flamethrower jets and pilot flames: unlit colour so they glow in any viewer
+    // unlit and additive, so a jet reads as light rather than as a painted cone
+    flame: new THREE.MeshBasicMaterial({
+      color: 0x832f05,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    flameHot: new THREE.MeshBasicMaterial({
+      color: 0xc46a14,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
   };
 }

@@ -13,6 +13,9 @@ import { skyTexture } from "./textures.js";
 
 const app = document.getElementById("app");
 
+// the war-party variant keeps the circuit and adds the armoury
+const WAR = new URLSearchParams(location.search).get("variant") === "war";
+
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -38,14 +41,17 @@ const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerH
 const centre = POLY.reduce((acc, p) => acc.add(p), new THREE.Vector2()).multiplyScalar(1 / POLY.length);
 
 // Stand off the west-south-west face: that stretch points into the low sun, so
-// the whole five-course car wall reads lit instead of in its own shadow.
-const anchorAt = new THREE.Vector2(-48, 32);
+// the whole five-course car wall reads lit instead of in its own shadow. The
+// war variant instead frames the north gate, where a flamethrower is firing.
+const anchorAt = WAR ? new THREE.Vector2(6, -52) : new THREE.Vector2(-48, 32);
 const anchor = closestOnPath(POLY, anchorAt);
 const out = outwardNormal(anchor.point, anchor.dir, POLY);
-const faceStand = 30;
-const faceLift = 5.0;
-const faceSide = 12;
-const faceAim = 3.4;
+// the war variant pulls further back and climbs, so the wall face, the gun
+// trucks in the gateway and the flamethrower jet all sit in the frame
+const faceStand = WAR ? 42 : 30;
+const faceLift = WAR ? 13.5 : 5.0;
+const faceSide = WAR ? 9 : 12;
+const faceAim = WAR ? 2.6 : 3.4;
 const facePos = new THREE.Vector3(
   anchor.point.x + out.x * faceStand + anchor.dir.x * faceSide,
   WALL_BASE + faceLift,
@@ -66,8 +72,10 @@ controls.maxPolarAngle = Math.PI * 0.492;
 
 const VIEWS = {
   "3d": {
-    pos: new THREE.Vector3(centre.x + 104, 74, centre.y + 128),
-    target: new THREE.Vector3(centre.x, 2, centre.y),
+    // the war variant steps in a little, so the trucks and cranes carry, and
+    // looks a touch north-west so the prow clears the HUD panel
+    pos: new THREE.Vector3(centre.x + (WAR ? 84 : 104), WAR ? 62 : 74, centre.y + (WAR ? 104 : 128)),
+    target: new THREE.Vector3(centre.x + (WAR ? -4 : 0), 2, centre.y + (WAR ? -4 : 0)),
   },
   wall: {
     pos: facePos,
@@ -106,12 +114,28 @@ rim.position.set(centre.x + 120, 56, centre.y - 120);
 scene.add(rim);
 
 // build it
-const { root, field } = buildSite();
+const { root, field, war } = buildSite({ variant: WAR ? "war" : "base" });
 scene.add(root);
 
 document.getElementById("cars").textContent = field.count.toLocaleString("en-GB");
 document.getElementById("length").textContent = Math.round(perimeter(POLY)).toLocaleString("en-GB");
 document.getElementById("gates").textContent = String(GATES.length);
+
+if (WAR) {
+  document.getElementById("eyebrow").textContent = "Riverwatch — war party";
+  document.getElementById("title").textContent = "Guns on the ramparts";
+  document.getElementById("blurb").textContent =
+    "The same circuit, garrisoned: a .50 cal on every bastion, armoured box trucks " +
+    "parked as a laager and on the approaches, flamethrowers firing across the north " +
+    "gate and the old bridge, and cranes still working the yard.";
+  const ordnance = document.getElementById("ordnance");
+  ordnance.hidden = false;
+  document.getElementById("guns").textContent = String(war.guns);
+  document.getElementById("flamers").textContent = String(war.flamers);
+  document.getElementById("trucks").textContent = String(war.trucks);
+  document.getElementById("cranes").textContent = String(war.cranes + 2);
+  document.title = "Riverwatch — war party";
+}
 
 // camera presets
 const goalPos = VIEWS["3d"].pos.clone();

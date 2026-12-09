@@ -10,9 +10,9 @@
     <div id="app"></div>
 
     <div class="hud">
-      <p class="eyebrow">Riverwatch Salvage</p>
-      <h1>Ramparts of crushed cars</h1>
-      <p class="blurb">
+      <p class="eyebrow" id="eyebrow">Riverwatch Salvage</p>
+      <h1 id="title">Ramparts of crushed cars</h1>
+      <p class="blurb" id="blurb">
         The town wall from the Riverwatch map, rebuilt as a junkyard stronghold:
         crushed-car ramparts that step and fall along the old circuit, box trucks
         parked as the gates, a moat and drawbridges, cranes and watchtowers.
@@ -20,6 +20,10 @@
       <p class="stats">
         <span id="cars">—</span> bales · <span id="length">—</span> m of wall ·
         <span id="gates">—</span> gates
+      </p>
+      <p class="stats" id="ordnance" hidden>
+        <span id="guns">—</span> heavy guns · <span id="flamers">—</span> flamethrowers ·
+        <span id="trucks">—</span> box trucks · <span id="cranes">—</span> cranes
       </p>
       <div class="views">
         <button id="view3d" class="active" type="button">3D</button>

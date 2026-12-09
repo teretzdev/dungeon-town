@@ -56,9 +56,10 @@ export function splitInstanceColours(root) {
 export function exportSiteGlb({
   groundSize = 240,
   filename = "riverwatch-junkyard.glb",
+  variant = "base",
 } = {}) {
   return new Promise((resolve, reject) => {
-    const { root, field } = buildSite({ groundSize });
+    const { root, field } = buildSite({ groundSize, variant });
     const split = splitInstanceColours(root);
 
     // a GLB is often opened without an environment map, and a metallic
@@ -104,7 +105,11 @@ export function exportSiteGlb({
 }
 
 if (status) {
-  exportSiteGlb()
+  const WAR = new URLSearchParams(location.search).get("variant") === "war";
+  exportSiteGlb({
+    variant: WAR ? "war" : "base",
+    filename: WAR ? "riverwatch-warparty.glb" : "riverwatch-junkyard.glb",
+  })
     .then(() => {
       window.__exportDone = true;
     })
