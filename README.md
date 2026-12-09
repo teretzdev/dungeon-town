@@ -1,4 +1,45 @@
-# The town square — Blender build export
+# Blender builds
+
+Two scenes live here: **the ring court** (newest) and **the town square**.
+
+## Setup
+
+Run `./setup.sh` once on a fresh machine. It installs Blender 4.2.3 into
+`/tmp/blender` with a `bl` wrapper, plus the X libraries Blender needs in
+`/tmp/sysroot`. It needs no root rights and stops early if the install works.
+Use `bl` in place of `blender` in every command below.
+
+## The ring court — battle map in 3D
+
+A hand-drawn arena battle map rebuilt as a 3D diorama: a sunken amphitheatre of
+thirteen stepped rows inside a walled precinct, with store wings, a garden and pool
+suite, a north plaza and a gatehouse whose passage steps down into the bowl.
+
+- `arena_lib.py` — material library (procedural limestone with ashlar joints, polar UV
+  for the ring, cavity darkening, erosion displacement) and the mesh kit (walls with
+  coping, seat bowl, stairs, columns, urns, barrels, crates, trees, rocks, puddles).
+- `arena_scene.py` — the whole layout, lighting rig, cameras and materials.
+  Run it to build the scene from nothing; it writes `files/arena-diorama.blend`.
+- `arena_shots.py` — the renders. `-- quick` for 560 px previews, `-- full` for the
+  finals, then name any of `hero bowl gate plan`. `-- hero2k` renders the single
+  presentation hero (2048 px, 112 samples) to `arena-hero-2k.png`; `ARENA_RES` and
+  `ARENA_SAMPLES` override its size and sample count.
+- `arena_jpeg.py` — turns a rendered PNG into a chat-sized JPEG (long edge 1400 px).
+- `arena_glb.py` — exports `files/arena-diorama.glb` (flat palette, Draco).
+
+    ./setup.sh
+    bl -b -P arena_scene.py
+    bl -b files/arena-diorama.blend -P arena_shots.py -- full hero bowl gate plan
+    bl -b files/arena-diorama.blend -P arena_shots.py -- hero2k
+    bl -b -P arena_jpeg.py -- files/arena-hero-2k.png
+    bl -b files/arena-diorama.blend -P arena_glb.py
+
+Open `files/arena.html` for the stills, or `files/arena-3d.html` for the interactive
+model viewer (`model-viewer`; serve the folder over HTTP so the GLB loads).
+
+---
+
+## The town square
 
 Everything needed to rebuild, re-render and inspect the walled town-square diorama,
 including the colossal founder statue whose head is a photogrammetry scan and whose
@@ -18,9 +59,10 @@ body is modelled procedurally.
 - `blender_build.py`, `knot_layout.py`, `knot_v2.py`, `build_board.py`, `compare.py` —
   the earlier dungeon/level layout work.
 - `assets/LeePerrySmith.glb` — the head scan (required by `statue_face.py`).
-- `files/` — the finished models (`dungeon-town.blend`, `dungeon-town.glb`), every
-  render as PNG and JPEG, and `index.html`, the gallery page that shows them all.
-  `level-3d.html` is the interactive model viewer.
+- `files/` — the finished models (`dungeon-town.blend`, `dungeon-town.glb`,
+  `arena-diorama.blend`, `arena-diorama.glb`), every render as PNG and JPEG, and
+  `index.html` / `arena.html`, the gallery pages. `level-3d.html` and
+  `arena-3d.html` are the interactive model viewers.
 
 ## Rebuilding
 
