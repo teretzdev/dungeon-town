@@ -1,0 +1,34 @@
+import * as THREE from "three";
+import { POLY, GATES, TOWERS, buildRampart, WALL_BASE } from "./mapWall.js";
+import { BaleField } from "./carBale.js";
+import { buildGround, buildInterior } from "./props.js";
+import { buildMoat, buildBridges, buildGatehouses, buildCranes, buildWatchtowers, buildMounds } from "./stronghold.js";
+import { makeMaterials } from "./materials.js";
+
+/**
+ * The whole salvage stronghold as one group: moat and banks, the raised pad,
+ * the crushed-car rampart with its gates, gate trucks, bridges, cranes,
+ * watchtowers and stock. Shared by the live scene and the GLB exporter so both
+ * always match.
+ */
+export function buildSite({ groundSize = 2400 } = {}) {
+  const root = new THREE.Group();
+  root.name = "riverwatch-salvage";
+
+  const mats = makeMaterials();
+  const field = new BaleField();
+
+  buildGround(root, mats, POLY, { size: groundSize, baseY: WALL_BASE });
+  buildMoat(root, mats, POLY, WALL_BASE);
+  buildBridges(root, mats, GATES, POLY, WALL_BASE);
+  buildRampart(root, field, POLY, GATES, TOWERS, mats, { baseY: WALL_BASE });
+  buildGatehouses(root, mats, GATES, POLY, WALL_BASE);
+  buildMounds(root, field, mats, POLY, WALL_BASE);
+  buildCranes(root, field, mats, POLY, WALL_BASE);
+  buildWatchtowers(root, mats, POLY, WALL_BASE);
+  buildInterior(root, field, POLY, GATES, mats, { baseY: WALL_BASE });
+
+  field.build(root, mats);
+
+  return { root, mats, field };
+}

@@ -22,6 +22,14 @@ body is modelled procedurally.
   render as PNG and JPEG, and `index.html`, the gallery page that shows them all.
   `level-3d.html` is the interactive model viewer.
 
+## Riverwatch salvage (web scene)
+
+The town wall from the Riverwatch map rebuilt as a junkyard rampart of crushed
+cars: `index.html` at the repo root and the `src/` modules. `npm install` then
+`npm run dev`. The same scene exports to `files/riverwatch-junkyard.glb` — open
+`/export.html` on the dev server, or call `exportSiteGlb()` from `src/exportGlb.js`.
+Both the gallery and the model viewer (`level-3d.html`, entry VI) show it.
+
 ## Rebuilding
 
 Blender 4.2.3 was used. From this folder:
