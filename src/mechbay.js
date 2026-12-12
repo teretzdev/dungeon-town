@@ -584,12 +584,13 @@ export function buildMechBay(M, T) {
   add(statusLamp);
 
   /* ---------------- light ---------------- */
+  // Four lights, not five: the cool fill over the pegboard was the fifth, and
+  // it bought a tint on a wall nobody stands in front of.
   for (const [lx, ly, lz, color, intensity, dist] of [
     [-2.0, 1.95, 1.5, 0xffc08a, 12, 10],
     [2.3, 1.95, 2.4, 0xffc79a, 9, 10],
     [0.4, 1.9, 5.5, 0xffd2a4, 9, 9],
     [-2.6, 0.95, 1.7, 0xffb27a, 7, 6],
-    [3.1, 1.3, 1.9, 0xbfe2ff, 5, 5],
   ]) {
     const l = new THREE.PointLight(color, intensity, dist, 2);
     l.position.set(lx, ly, lz);

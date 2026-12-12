@@ -240,12 +240,17 @@ export function buildCantina(M, T) {
     shade.castShadow = true;
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), warmLamp);
     b.position.y = -drop - 0.09;
-    const bulbLight = new THREE.PointLight(0xffbb82, 1.35, 4.0, 2);
-    bulbLight.position.y = -drop - 0.2;
-    c.add(cord, shade, b, bulbLight);
+    c.add(cord, shade, b);
     add(c);
     charms.push(c);
   }
+
+  // One light for the row of three lamps. Each lamp still glows on its own, but
+  // three point lights down a 7 m mess cost three times the shader work for a
+  // difference nobody can point at.
+  const rowLight = new THREE.PointLight(0xffbb82, 1.6, 6.0, 2);
+  rowLight.position.set(-1.05, 0.72, 3.95);
+  g.add(rowLight);
 
   /* ---------------- string lights across the ceiling ---------------- */
   add(strut(V(-2.4, 1.3, 0.4), V(2.4, 1.32, 0.9), 0.02, 0.02, trim));

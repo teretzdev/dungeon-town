@@ -6,6 +6,7 @@ import { buildInterior } from './interior.js';
 import { buildCantina } from './cantina.js';
 import { buildMechBay } from './mechbay.js';
 import { mergeStatic } from './merge.js';
+import { VR_ROOMS, clampHead } from './vr.js';
 
 /* ------------------------------------------------------------------ */
 /* Renderer                                                            */
@@ -21,10 +22,22 @@ renderer.toneMappingExposure = 1.26;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 host.appendChild(renderer.domElement);
 
+// The rooms are built at human scale, so a headset can stand in them. WebXR is
+// switched on here; a room is entered with the button in the HUD.
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xb5a184, 700, 3400);
 
 const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.3, 7000);
+
+// The headset drives the camera, so the camera hangs off a rig. In the flat
+// view the rig never moves. In VR the rig is the body: it turns to face the
+// room, and it takes the shove when you walk into a console.
+const rig = new THREE.Group();
+scene.add(rig);
+rig.add(camera);
 
 /* ------------------------------------------------------------------ */
 /* Dusty wasteland sky                                                 */
@@ -167,6 +180,39 @@ const mechBay = buildMechBay(M, T);
 mechBay.group.position.copy(crawler.mechBayEye);
 crawler.root.add(mechBay.group);
 
+// A room is built prop by prop, which is how you place a room and not how you
+// draw one. In a headset every mesh is drawn twice, once per eye, so bake each
+// room down to one mesh per material. Nothing inside a room moves.
+
+mergeStatic(interior.group, { cellSize: 50 });
+mergeStatic(cantina.group, { cellSize: 50 });
+mergeStatic(mechBay.group, { cellSize: 50 });
+
+const ROOM_GROUPS = {
+  interior: interior.group,
+  cantina: cantina.group,
+  mechbay: mechBay.group,
+};
+
+// Only the room you stand in is drawn. The other two are a hundred metres away
+// behind walls, and their lamps go with them: a hidden light is not shaded by
+// any pixel. `also` keeps the room you are leaving in view for the flight out.
+function setRoomShowing(keep, also) {
+  for (const key in ROOM_GROUPS) {
+    ROOM_GROUPS[key].visible = key === keep || key === also;
+  }
+}
+
+// Stand in a room and the crawler around it is never in shot: its shell is seen
+// from the inside, where the faces cull, and the deck town is above and behind.
+// Both are then pure cost, and the town alone is hundreds of draw calls.
+function setOutsideShowing(on) {
+  crawler.hull[0].visible = on;
+  crawler.town.visible = on;
+}
+
+setRoomShowing('exterior');
+
 /* ------------------------------------------------------------------ */
 /* Camera controls                                                     */
 /* ------------------------------------------------------------------ */
@@ -290,7 +336,9 @@ function requestRender(n = 2) {
   if (!running) {
     running = true;
     prev = performance.now();
-    requestAnimationFrame(frame);
+    // setAnimationLoop, not requestAnimationFrame: a WebXR frame is not a
+    // window frame, and the renderer has to be able to hand the canvas over
+    renderer.setAnimationLoop(frame);
   }
 }
 
@@ -430,8 +478,12 @@ function startTween(toPos, toQuat, dur = 1.15) {
 function onTweenEnd() {
   if (isRoom(mode)) {
     orbit.enabled = false;
+    setOutsideShowing(false);
+    setRoomShowing(mode);
   } else {
     orbit.enabled = true;
+    setOutsideShowing(true);
+    setRoomShowing(mode);
     orbit.update();
   }
 }
@@ -522,24 +574,43 @@ window.addEventListener('keydown', (e) => {
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 modeButtons.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
+const ROOM_NAME = { interior: 'command bay', cantina: 'cantina', mechbay: 'mech bay' };
+const ROOM_NEXT = {
+  interior: 'press 3 for the cantina',
+  cantina: 'press 4 for the mech bay',
+  mechbay: 'press 2 for the bridge',
+};
+
 function updateUI() {
   modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   // no keyboard on a phone, so the key hint is dropped there
-  hint.textContent =
-    mode === 'interior'
-      ? `Drag to look around the command bay${touchFirst ? '' : ' · press 3 for the cantina'}`
-      : mode === 'cantina'
-        ? `Drag to look around the cantina${touchFirst ? '' : ' · press 4 for the mech bay'}`
-        : mode === 'mechbay'
-          ? `Drag to look around the mech bay${touchFirst ? '' : ' · press 2 for the bridge'}`
-          : mode === 'cutaway'
-            ? `Hull ghosted · drag to orbit${touchFirst ? '' : ' · press 2, 3 or 4 to step inside'}`
-            : touchFirst
-              ? 'Drag to orbit · pinch to zoom · tap a marker'
-              : 'Drag to orbit · scroll to zoom · click a marker or the bay switch';
+  const roomName = ROOM_NAME[mode];
+  hint.textContent = xrSession
+    ? `In VR · ${roomName} · walk in your own space · take the headset off to leave`
+    : roomName
+      ? `Drag to look around the ${roomName}${touchFirst ? '' : ` · ${ROOM_NEXT[mode]}`}${vrSupported ? ' · or put on a headset and stand in it' : ''}`
+      : mode === 'cutaway'
+        ? `Hull ghosted · drag to orbit${touchFirst ? '' : ' · press 2, 3 or 4 to step inside'}`
+        : touchFirst
+          ? 'Drag to orbit · pinch to zoom · tap a marker'
+          : 'Drag to orbit · scroll to zoom · click a marker or the bay switch';
+
+  // the headset button only makes sense in a room that a person can stand in,
+  // and only when there is a headset to hand
+  if (vrButton) {
+    vrButton.hidden = !isRoom(mode) || !(vrSupported || xrSession);
+    vrButton.disabled = !!xrSession;
+    vrButton.textContent = xrSession ? 'In VR' : 'Enter VR';
+  }
 }
 
 function setMode(next) {
+  // Moving the room around a viewer whose head did not move is the quickest
+  // way to make them sick. Take the headset off to go somewhere else.
+  if (xrSession) return;
+  // keep the crawler in frame for the flight, then drop it once you are inside
+  setOutsideShowing(true);
+  setRoomShowing(next, mode);
   if (isRoom(next)) {
     if (!isRoom(mode)) savedOrbit.copy(camera.position);
     setFaded(false);
@@ -562,6 +633,142 @@ function setMode(next) {
   renderer.shadowMap.needsUpdate = true;
   requestRender(3);
 }
+
+/* ------------------------------------------------------------------ */
+/* VR: stand in the room                                               */
+/* ------------------------------------------------------------------ */
+// The rooms are already human scale: about 2.6 m to the ceiling, a deck under
+// your feet, consoles at hand height. So VR needs no new art. It needs what the
+// flat view hides: the camera on the deck, a body that cannot walk through the
+// furniture, and no movement that your own head did not ask for.
+const vrButton = document.getElementById('vr');
+let xrSession = null;
+let vrSupported = false;
+
+const headWorld = new THREE.Vector3();
+const XR_NEAR = 0.1; // the flat lens clips the table at 30 cm; a headset must not
+
+if (navigator.xr) {
+  navigator.xr
+    .isSessionSupported('immersive-vr')
+    .then((ok) => {
+      vrSupported = ok;
+      updateUI();
+    })
+    .catch(() => {});
+}
+
+// Stand the rig on the deck, not at the flat eye. A headset adds the viewer's
+// own height to the floor it is given, so a tall pilot is tall and a short one
+// is short, and the ceiling stays where it was built.
+function placeRig() {
+  const room = ROOMS[mode];
+  const spec = VR_ROOMS[mode];
+  if (!room || !spec) return;
+  rig.rotation.set(0, spec.yaw, 0);
+  rig.position.set(
+    room.anchor.x + spec.spawn.x,
+    room.anchor.y + spec.floor,
+    room.anchor.z + spec.spawn.z,
+  );
+  rig.updateMatrixWorld(true);
+}
+
+// Each frame: read where the head really is, then move the rig by however much
+// the room refused. The rig is a parent of the camera, so the correction moves
+// the viewer without touching their pose.
+function holdInRoom() {
+  const room = ROOMS[mode];
+  const spec = VR_ROOMS[mode];
+  if (!room || !spec) return;
+
+  renderer.xr.getCamera().getWorldPosition(headWorld);
+  // Before the first headset frame the XR camera has no pose, and a lost pose
+  // reads as the world origin. Never shove the viewer on a reading like that.
+  if (headWorld.distanceTo(rig.position) > 4) return;
+
+  const rx = headWorld.x - room.anchor.x;
+  const rz = headWorld.z - room.anchor.z;
+  const fit = clampHead(rx, rz, spec.bounds, spec.blockers);
+  const dx = fit.x - rx;
+  const dz = fit.z - rz;
+  if (Math.abs(dx) < 1e-4 && Math.abs(dz) < 1e-4) return;
+
+  const c = Math.cos(spec.yaw);
+  const s = Math.sin(spec.yaw);
+  rig.position.x += dx * c + dz * s;
+  rig.position.z += -dx * s + dz * c;
+}
+
+function endVR() {
+  xrSession = null;
+  rig.position.set(0, 0, 0);
+  rig.rotation.set(0, 0, 0);
+  rig.updateMatrixWorld(true);
+  // the outside comes back (unless you are still standing in a room), and so
+  // does the flat eye
+  setOutsideShowing(!isRoom(mode));
+  setRoomShowing(mode);
+  camera.near = 0.3;
+  camera.updateProjectionMatrix();
+  camera.position.copy(getEye());
+  camera.quaternion.copy(interiorQuat());
+  if (!touchFirst && !isRoom(mode)) orbit.autoRotate = true;
+  document.body.classList.remove('in-vr');
+  renderer.shadowMap.needsUpdate = true;
+  updateUI();
+  requestRender(2);
+}
+
+vrButton?.addEventListener('click', async () => {
+  if (xrSession || !navigator.xr) return;
+
+  // The outside is 150 m of hull on legs with no floor to stand on, so it is
+  // not a VR room. Entering from there starts in the command bay.
+  if (!isRoom(mode)) {
+    mode = 'interior';
+    card.classList.remove('open');
+    updateUI();
+  }
+
+  let session;
+  try {
+    session = await navigator.xr.requestSession('immersive-vr', {
+      optionalFeatures: ['local-floor', 'bounded-floor'],
+    });
+  } catch (err) {
+    vrSupported = false; // no headset attached: stop offering one
+    updateUI();
+    return;
+  }
+
+  xrSession = session;
+  tween = null;
+  dragging = false;
+  orbit.enabled = false;
+  orbit.autoRotate = false;
+  camera.near = XR_NEAR;
+  camera.updateProjectionMatrix();
+  placeRig();
+  // The hull and the deck town are never in view from inside a room, and they
+  // are the heaviest things in the scene: leave them out of the headset frames.
+  setRoomShowing(mode);
+  setOutsideShowing(false);
+  renderer.shadowMap.needsUpdate = true;
+  session.addEventListener('end', endVR);
+
+  try {
+    await renderer.xr.setSession(session);
+  } catch (err) {
+    session.end();
+    xrSession = null;
+    return;
+  }
+
+  document.body.classList.add('in-vr');
+  updateUI();
+  requestRender(2);
+});
 
 /* ------------------------------------------------------------------ */
 /* Look-around on the bridge                                           */
@@ -833,12 +1040,13 @@ function frame(now) {
   const dt = Math.min((now - prev) / 1000, 0.05);
   prev = now;
 
+  const inXr = !!xrSession;
   const moving = !isRoom(mode);
 
   // the cranes read fine at about thirty frames a second, and the scene is
-  // heavy, so skip the odd frame instead of drawing every one
-  if (moving && !tween && now - lastDraw < 32) {
-    requestAnimationFrame(frame);
+  // heavy, so skip the odd frame instead of drawing every one. A headset asks
+  // for every frame it is given, and a skipped one shows in both eyes.
+  if (!inXr && moving && !tween && now - lastDraw < 32) {
     return;
   }
   lastDraw = now;
@@ -858,12 +1066,15 @@ function frame(now) {
   }
 
   const targetFov = ROOMS[mode] ? roomFov(ROOMS[mode]) : HOME_FOV;
-  if (Math.abs(camera.fov - targetFov) > 0.05) {
+  if (!inXr && Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
   }
 
-  if (tween) {
+  if (inXr) {
+    // the headset owns the camera: read the head, then keep it in the room
+    holdInRoom();
+  } else if (tween) {
     tween.t += dt;
     const k = Math.min(1, tween.t / tween.dur);
     const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -880,7 +1091,7 @@ function frame(now) {
     orbit.update(dt);
   }
 
-  updateHotspots();
+  if (!inXr) updateHotspots();
   renderer.render(scene, camera);
 
   // first frame is on screen: dismiss the build notice
@@ -908,11 +1119,12 @@ function frame(now) {
 
   warm = Math.max(0, warm - 1);
   // keep drawing while the lens is still easing to its new value, so a resize
-  // while standing in a room does not freeze the fov half way
-  if (warm > 0 || tween || moving || Math.abs(camera.fov - targetFov) > 0.05) {
-    requestAnimationFrame(frame);
-  } else {
+  // while standing in a room does not freeze the fov half way. A session never
+  // idles: the head keeps needing the next frame.
+  const keep = inXr || warm > 0 || tween || moving || Math.abs(camera.fov - targetFov) > 0.05;
+  if (!keep) {
     running = false;
+    renderer.setAnimationLoop(null);
   }
 }
 
@@ -923,6 +1135,7 @@ requestRender(1);
 
 /* ------------------------------------------------------------------ */
 window.addEventListener('resize', () => {
+  if (xrSession) return; // the headset owns the canvas while a session runs
   const prevTarget = HOME_TARGET.clone();
   const prevDist = homeDistance;
 
