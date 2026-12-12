@@ -8,7 +8,7 @@ import { V, strut, rod, tube, boxMesh } from './geom.js';
  * a workbench, and the ready board by the bay door.
  * Room is 8.2 x 4.2 x 8.8 m, deck at y = -1.7.
  */
-export function buildMechBay(M, T) {
+export function buildMechBay(M, T, opts = {}) {
   const g = new THREE.Group();
   const add = (o) => {
     g.add(o);
@@ -253,7 +253,7 @@ export function buildMechBay(M, T) {
     return m;
   }
 
-  // stall 01: the scout, canopy up, left arm off, hook over the shoulder
+  // stall 01: the stripped scout, canopy up, left arm off, hook over the shoulder
   mechBody({ x: -2.2, z: 3.7, ry: Math.PI + 0.12, body: bodyGrey, accent: livery, arms: 'right', canopyOpen: true });
 
   // the removed arm, waiting on the workbench
@@ -266,6 +266,23 @@ export function buildMechBay(M, T) {
   spareArm.rotation.y = -0.3;
   add(spareArm);
 
+  // The starboard stall is yours when the run hands over a frame with its own
+  // gear mounted; the bay's own reserve under a tarp stands there otherwise.
+  let mechSlot = null;
+  if (opts.mech) {
+    mechSlot = new THREE.Group();
+    mechSlot.position.set(1.95, DECK, 4.7);
+    mechSlot.rotation.y = Math.PI - 0.22;
+    mechSlot.add(opts.mech);
+    add(mechSlot);
+    // a work light on the stall, so the frame reads against the wall behind it
+    const stallLight = new THREE.PointLight(0xffd0a0, 14, 9, 2);
+    stallLight.position.set(1.75, 1.75, 2.95);
+    g.add(stallLight);
+    add(at(boxMesh(0.36, 0.18, 0.36, chassis), 2.35, 1.94, 3.0));
+    add(at(boxMesh(0.26, 0.06, 0.26, glow), 2.35, 1.84, 3.0));
+  }
+  if (!opts.mech && opts.reserve !== false) {
   // stall 02: a smaller frame under a tarp, legs and feet showing below
   mechBody({ x: 1.95, z: 4.7, ry: Math.PI - 0.22, body: bodyWarm, accent: chassis, scale: 0.72 });
 
@@ -315,6 +332,7 @@ export function buildMechBay(M, T) {
       add(rod(V(cx, DECK + 0.06, cz), V(cx + sx * 0.36, DECK + 0.03, cz + sz * 0.36), 0.018, canvasDark, 5));
       add(at(boxMesh(0.09, 0.1, 0.09, steel), cx + sx * 0.36, DECK + 0.05, cz + sz * 0.36));
     }
+  }
   }
 
   const charms = [];
@@ -596,5 +614,5 @@ export function buildMechBay(M, T) {
     g.add(l);
   }
 
-  return { group: g, charms };
+  return { group: g, charms, mechSlot };
 }

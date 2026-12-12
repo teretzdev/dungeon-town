@@ -15,7 +15,7 @@ export interface BayHandle {
 
 export function createBay(
   canvas: HTMLCanvasElement,
-  opts: { variant?: WalkerVariant; damaged?: boolean } = {},
+  opts: { variant?: WalkerVariant; damaged?: boolean; gear?: string[] } = {},
 ): BayHandle {
   const renderer = makeRenderer(canvas);
   renderer.toneMappingExposure = 1.12;
@@ -27,7 +27,9 @@ export function createBay(
 
   const T = createTextures();
   const M = createMaterials(T);
-  const bay = buildMechBay(M, T);
+  // No reserve under a tarp: the frame in this shot is the run's own, and the
+  // cover would stand in front of it.
+  const bay = buildMechBay(M, T, { reserve: false });
   scene.add(bay.group);
 
   // a workshop environment, so the frame's plating reads as metal and not as a silhouette
@@ -37,7 +39,12 @@ export function createBay(
   scene.environmentIntensity = 0.55;
 
   // the frame under repair: your Mech, standing in the free space between stalls
-  const walker = buildWalker({ variant: opts.variant ?? 'heavy', tone: 'union', damaged: !!opts.damaged });
+  const walker = buildWalker({
+    variant: opts.variant ?? 'heavy',
+    tone: 'union',
+    damaged: !!opts.damaged,
+    gear: opts.gear ?? [],
+  });
   walker.position.set(0, -1.7, 4.1);
   walker.rotation.y = 0.18;
   walker.scale.setScalar(0.86);

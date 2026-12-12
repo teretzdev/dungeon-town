@@ -8,7 +8,7 @@ import { buildCrawler } from './legacy/crawler.js';
 import { buildCantina } from './legacy/cantina.js';
 import { buildInterior } from './legacy/interior.js';
 import { buildMechBay } from './legacy/mechbay.js';
-import { buildWalker } from '../three/walkerModel';
+import { buildWalker, type WalkerVariant } from '../three/walkerModel';
 import { buildWasteland, makeRenderer } from './wasteland';
 import { DEFAULT_QUALITY, QUALITY, type Quality } from './quality';
 
@@ -22,6 +22,15 @@ export interface CrawlerRunHandle {
   dispose(): void;
   /** Step inside a room, or back out to the orbit shot. */
   setView(view: CrawlerView): void;
+  /** Swap the frame in the bay and the one walking alongside. */
+  setMech(mech: CrawlerMech): void;
+}
+
+/** The frame the run fields: its pattern, its damage, and the gear bolted to it. */
+export interface CrawlerMech {
+  variant?: WalkerVariant;
+  damaged?: boolean;
+  gear?: string[];
 }
 
 /** Each room is a fixed shot: where the eye stands, where it looks and the lens. */
@@ -31,8 +40,9 @@ const ROOM_SHOTS: Record<RoomId, { stand: THREE.Vector3; back: number; lift: num
   bridge: { stand: new THREE.Vector3(0.1, -0.32, -1.35), back: 0, lift: 0, yaw: Math.PI, pitch: -0.13, fov: 70 },
   // just inside the hatch, looking down the mess toward the counter
   cantina: { stand: new THREE.Vector3(0, 0, 0), back: 0.3, lift: 0, yaw: Math.PI, pitch: -0.1, fov: 68 },
-  // standing in the hangar mouth: both stalls ahead, door beyond
-  mechbay: { stand: new THREE.Vector3(0, 0, -0.9), back: 0.8, lift: 0.06, yaw: Math.PI, pitch: -0.09, fov: 72 },
+  // in the port aisle, facing across at your frame in the starboard stall: the
+  // bay door and the stripped scout behind it, the workbench to the right
+  mechbay: { stand: new THREE.Vector3(-1.45, 0.42, 1.0), back: 0.6, lift: 0, yaw: Math.PI + 0.92, pitch: -0.06, fov: 74 },
 };
 
 /** A tall panel shows far less across a room than a wide one, so in a narrow
@@ -85,7 +95,11 @@ function mergeStatic(root: THREE.Object3D, skip?: Set<THREE.Object3D>): THREE.Gr
   return out;
 }
 
-export function createCrawlerRun(canvas: HTMLCanvasElement, quality: Quality = DEFAULT_QUALITY): CrawlerRunHandle {
+export function createCrawlerRun(
+  canvas: HTMLCanvasElement,
+  quality: Quality = DEFAULT_QUALITY,
+  mechFit: CrawlerMech = {},
+): CrawlerRunHandle {
   // How much of the walking town to build. "Ultra-low" keeps the hull and the
   // legs and drops the deck settlement, which is the slow part to build.
   const spec = QUALITY[quality] ?? QUALITY[DEFAULT_QUALITY];
@@ -203,14 +217,25 @@ export function createCrawlerRun(canvas: HTMLCanvasElement, quality: Quality = D
   crawler.rotation.y = Math.PI / 2;
   scene.add(crawler);
 
+  // The frame the run fields. Gear mounted in the bay shows on it here too:
+  // the same walker model, with a fitting for every System and Module.
+  const fit: CrawlerMech = { ...mechFit };
+  const buildMech = () =>
+    buildWalker({
+      variant: fit.variant ?? 'heavy',
+      tone: 'union',
+      damaged: !!fit.damaged,
+      gear: fit.gear ?? [],
+    });
+
   // The pilot's Mech walks alongside, so the hub still shows the walker.
-  const mech = spec.mech ? buildWalker({ variant: 'heavy', tone: 'union' }) : null;
-  if (mech) {
-    mech.scale.setScalar(1.3);
-    mech.position.set(14, 0, -6);
-    mech.rotation.y = Math.PI / 2;
-    scene.add(mech);
-  }
+  const mechRig = new THREE.Group();
+  mechRig.position.set(14, 0, -6);
+  mechRig.rotation.y = Math.PI / 2;
+  mechRig.scale.setScalar(1.3);
+  mechRig.visible = !!spec.mech;
+  if (mechRig.visible) mechRig.add(buildMech());
+  scene.add(mechRig);
 
   /* ---------------- inside the hull: bridge, cantina, mech bay ---------------- */
   // The rooms stand at true human scale inside the hull, and only the room you
@@ -228,11 +253,17 @@ export function createCrawlerRun(canvas: HTMLCanvasElement, quality: Quality = D
 
   // Built on first visit: each room costs time and memory, and most visits
   // never go inside.
+  let mechSlot: THREE.Group | null = null;
   const ensureRoom = (id: RoomId): THREE.Group => {
     const have = rooms[id];
     if (have) return have;
     const builtRoom =
-      id === 'bridge' ? buildInterior(materials, roomTex) : id === 'cantina' ? buildCantina(materials, roomTex) : buildMechBay(materials, roomTex);
+      id === 'bridge'
+        ? buildInterior(materials, roomTex)
+        : id === 'cantina'
+          ? buildCantina(materials, roomTex)
+          : buildMechBay(materials, roomTex, { mech: buildMech() });
+    if (id === 'mechbay') mechSlot = (builtRoom as { mechSlot?: THREE.Group }).mechSlot ?? null;
     const group = builtRoom.group as THREE.Group;
     crawler.updateMatrixWorld(true);
     group.position.copy(roomAnchors[id]).applyMatrix4(crawler.matrixWorld);
@@ -299,6 +330,23 @@ export function createCrawlerRun(canvas: HTMLCanvasElement, quality: Quality = D
     });
   };
 
+  /** Mounted gear changed: put the new fit in the stall and on the walker. */
+  const setMech = (next: CrawlerMech) => {
+    const key = (m: CrawlerMech) => `${m.variant ?? 'heavy'}|${m.damaged ? 1 : 0}|${(m.gear ?? []).join(',')}`;
+    if (key(next) === key(fit)) return;
+    fit.variant = next.variant;
+    fit.damaged = next.damaged;
+    fit.gear = next.gear;
+    if (mechRig.visible) {
+      mechRig.clear();
+      mechRig.add(buildMech());
+    }
+    if (mechSlot) {
+      mechSlot.clear();
+      mechSlot.add(buildMech());
+    }
+  };
+
   // Look around a room by dragging. The outside shot is left to the orbit.
   const onDown = (e: PointerEvent) => {
     if (view.mode === 'exterior' || view.tween) return;
@@ -363,7 +411,7 @@ export function createCrawlerRun(canvas: HTMLCanvasElement, quality: Quality = D
       const s = Math.sin(sway * a.speed + a.phase) * a.amp;
       (a.obj.rotation as unknown as Record<string, number>)[a.axis] = a.base + s;
     }
-    if (mech) mech.position.y = Math.abs(Math.sin(sway * 1.4)) * 0.06;
+    if (mechRig.visible) mechRig.position.y = Math.abs(Math.sin(sway * 1.4)) * 0.06;
 
     /* ---------------- the shot ---------------- */
     // Inside a room the lens widens in a narrow frame and the near plane comes
@@ -411,6 +459,7 @@ export function createCrawlerRun(canvas: HTMLCanvasElement, quality: Quality = D
   return {
     resize,
     setView,
+    setMech,
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { createBattlefield, type BattleUnitView } from '../world/battle';
 import { createBay } from '../world/bay';
-import { createCrawlerRun, type CrawlerView } from '../world/crawler';
+import { createCrawlerRun, type CrawlerMech, type CrawlerView } from '../world/crawler';
 import { createTitle } from '../world/title';
 import type { WalkerVariant } from '../three/walkerModel';
 import { DEFAULT_QUALITY, type Quality } from '../world/quality';
@@ -23,9 +23,10 @@ interface Props {
   quality?: Quality;
   /** Crawler only: outside the hull, or standing in a room. */
   view?: CrawlerView;
-  /** Bay only. */
+  /** Bay and crawler: the frame's pattern, its damage, and its mounted gear. */
   variant?: WalkerVariant;
   damaged?: boolean;
+  gear?: string[];
 }
 
 export function World({
@@ -40,6 +41,7 @@ export function World({
   view = 'exterior',
   variant,
   damaged,
+  gear,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const api = useRef<{
@@ -47,6 +49,7 @@ export function World({
     setTarget?: (id: string | null) => void;
     fire?: (a: string, b: string) => void;
     setView?: (v: CrawlerView) => void;
+    setMech?: (m: CrawlerMech) => void;
     resize?: () => void;
     dispose?: () => void;
   } | null>(null);
@@ -56,6 +59,10 @@ export function World({
   // kept across a quality change) is pushed in when the handle is ready.
   const viewRef = useRef(view);
   viewRef.current = view;
+  // Likewise the fit: what the run carries now, not what it carried at build.
+  const fitRef = useRef<CrawlerMech>({ variant, damaged, gear });
+  fitRef.current = { variant, damaged, gear };
+  const gearKey = (gear ?? []).join('|');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -66,9 +73,9 @@ export function World({
       if (mode === 'battle') {
         handle = createBattlefield(canvas, units ?? [], playerId ?? '', (id) => pickRef.current?.(id));
       } else if (mode === 'bay') {
-        handle = createBay(canvas, { variant, damaged });
+        handle = createBay(canvas, fitRef.current);
       } else if (mode === 'crawler') {
-        handle = createCrawlerRun(canvas, quality);
+        handle = createCrawlerRun(canvas, quality, fitRef.current);
       } else {
         handle = createTitle(canvas);
       }
@@ -93,6 +100,12 @@ export function World({
   useEffect(() => {
     api.current?.setView?.(view);
   }, [view]);
+
+  useEffect(() => {
+    api.current?.setMech?.({ variant, damaged, gear });
+    // one push per change, not per render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gearKey, variant, damaged]);
 
   useEffect(() => {
     api.current?.sync?.(units ?? []);

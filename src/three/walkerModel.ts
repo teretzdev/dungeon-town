@@ -3,6 +3,7 @@
 // Nothing here draws to a screen — walkerShot.ts renders it once off screen and
 // the UI reuses the picture, so a page can hold a dozen walkers for free.
 import * as THREE from 'three';
+import { mountGear } from './walkerGear';
 
 export type WalkerVariant = 'heavy' | 'light' | 'quad';
 export type WalkerTone = 'union' | 'npc';
@@ -163,7 +164,9 @@ function materials(tone: WalkerTone, damaged: boolean) {
   };
 }
 
-type Mats = ReturnType<typeof materials>;
+export type WalkerMats = ReturnType<typeof materials>;
+
+type Mats = WalkerMats;
 
 /* ---------------- the legs ---------------- */
 
@@ -275,9 +278,11 @@ export interface WalkerOptions {
   variant?: WalkerVariant;
   tone?: WalkerTone;
   damaged?: boolean;
+  /** Mounted Systems and Modules, by name: one fitting each, as the run carries them. */
+  gear?: string[];
 }
 
-export function buildWalker({ variant = 'heavy', tone = 'union', damaged = false }: WalkerOptions = {}): THREE.Group {
+export function buildWalker({ variant = 'heavy', tone = 'union', damaged = false, gear = [] }: WalkerOptions = {}): THREE.Group {
   const m = materials(tone, damaged);
   const g = new THREE.Group();
   const quad = variant === 'quad';
@@ -315,6 +320,8 @@ export function buildWalker({ variant = 'heavy', tone = 'union', damaged = false
     }
     if (!light) shoulderGun(body, m);
   }
+
+  if (gear.length) mountGear(body, m, gear, { quad, light });
 
   if (damaged) {
     // battle damage: glowing breaches at the shoulder, hip and backpack

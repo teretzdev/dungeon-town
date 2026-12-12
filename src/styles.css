@@ -615,6 +615,12 @@ button:disabled {
   color: var(--paper);
   max-width: 48ch;
 }
+.crawler-room .crawler-room-fit {
+  font-family: ui-monospace, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  color: var(--rust-soft);
+}
 .crawler-room .crawler-room-hint {
   font-family: ui-monospace, monospace;
   font-size: 0.54rem;

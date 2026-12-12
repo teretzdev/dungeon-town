@@ -8,6 +8,7 @@ import { QUALITY, QUALITY_ORDER, loadQuality, saveQuality, type Quality } from '
 import type { CrawlerView } from '../world/crawler';
 import { Gauge } from './Instruments';
 import { World } from './World';
+import { walkerVariantFor } from './Walker';
 import Dialog from './crawler/Dialog';
 import JobBoard from './crawler/JobBoard';
 import MechBay from './crawler/MechBay';
@@ -91,7 +92,10 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
 
   const mech = pregen.mech;
   const missing = mech.maxSp - campaign.sp;
-  const mounted = campaign.systems.length + campaign.modules.length;
+  // What the run has bolted on, in mount order: the bay shows this fit.
+  const fit = [...campaign.systems, ...campaign.modules];
+  const mounted = fit.length;
+  const damaged = campaign.sp <= mech.maxSp / 3;
   const canDeploy = deployable(campaign);
   const close = () => setPanel(null);
 
@@ -134,7 +138,16 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
 
   return (
     <main className="crawler">
-      <World key={quality} mode="crawler" className="crawler-bg" quality={quality} view={view} />
+      <World
+        key={quality}
+        mode="crawler"
+        className="crawler-bg"
+        quality={quality}
+        view={view}
+        variant={walkerVariantFor(mech.name)}
+        damaged={damaged}
+        gear={fit}
+      />
       <div className="crawler-grade" aria-hidden="true" />
 
       <header className="crawler-hud">
@@ -204,6 +217,11 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
               Inside &middot; {ROOMS[view].title}
             </span>
             <p>{ROOMS[view].line}</p>
+            {view === 'mechbay' && (
+              <p className="crawler-room-fit">
+                {fit.length ? `Mounted: ${fit.join(' \u00b7 ')}` : 'Bare chassis: no Systems or Modules bolted on.'}
+              </p>
+            )}
             <p className="crawler-room-hint">Drag to look around.</p>
           </div>
           <button className="ghost" onClick={() => setPanel(ROOMS[view].panel)}>
