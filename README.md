@@ -29,6 +29,10 @@ suite, a north plaza and a gatehouse whose passage steps down into the bowl.
 - `arena_grid.py` — draws a uniform mid-grey grid over a top-down render, centred
   with equal margins (`arena-vtt.png` becomes `arena-vtt-grid.png`).
 - `arena_jpeg.py` — turns a rendered PNG into a chat-sized JPEG (long edge 1400 px).
+- `arena_compress.py` — writes a compressed JPEG copy of a tabletop PNG at the same
+  4096 px, quality 92 without colour subsampling, so the 100 px grid stays lined up
+  and the file fits upload caps (`arena-vtt.png` becomes `arena-vtt.jpg`). It needs
+  Pillow: `python3 -m venv /tmp/vtools && /tmp/vtools/bin/pip install pillow`.
 - `arena_glb.py` — exports `files/arena-diorama.glb` (flat palette, Draco).
 
     ./setup.sh
@@ -38,10 +42,38 @@ suite, a north plaza and a gatehouse whose passage steps down into the bowl.
     bl -b files/arena-diorama.blend -P arena_shots.py -- vtt
     bl -b -P arena_grid.py -- files/arena-vtt.png
     bl -b -P arena_jpeg.py -- files/arena-hero-2k.png files/arena-vtt.png files/arena-vtt-grid.png
+    /tmp/vtools/bin/python arena_compress.py files/arena-vtt.png files/arena-vtt-grid.png
     bl -b files/arena-diorama.blend -P arena_glb.py
 
 Open `files/arena.html` for the stills, or `files/arena-3d.html` for the interactive
 model viewer (`model-viewer`; serve the folder over HTTP so the GLB loads).
+
+## The quarry court — second battle map in 3D
+
+A long walled precinct cut into a hillside: a sunken ring arena at the centre, a west
+wing of rooms with a spiral stair, a gallery round the north of the ring, a hall along
+the south, and a terraced quarry with two cave mouths on the east. It is a separate
+build from the ring court and does not touch it.
+
+- `quarry_scene.py` — the whole layout on the same kit (`arena_lib.py`); it writes
+  `files/quarry-diorama.blend`. The site is 60 m by 30 m, the ring is 5.6 m to 9.8 m
+  in radius and 2.9 m deep.
+- `quarry_shots.py` — the renders, same modes as `arena_shots.py`: `-- quick`,
+  `-- full`, `-- hero2k`, and `-- vtt` for the tabletop map. `vtt` writes 4096 by 2048
+  at 48 samples, so one 5 ft square is exactly 100 px; it uses the same four saved
+  tiles and joins them, so a stopped run resumes.
+- `arena_grid.py`, `arena_jpeg.py` and `arena_compress.py` serve both scenes: the grid
+  and the JPEG copies are made from the PNG, not from a second render.
+
+    bl -b -P quarry_scene.py
+    bl -b files/quarry-diorama.blend -P quarry_shots.py -- full hero bowl hall quarry plan
+    bl -b files/quarry-diorama.blend -P quarry_shots.py -- hero2k
+    bl -b files/quarry-diorama.blend -P quarry_shots.py -- vtt
+    bl -b -P arena_grid.py -- files/quarry-vtt.png
+    bl -b -P arena_jpeg.py -- files/quarry-vtt.png files/quarry-vtt-grid.png
+    /tmp/vtools/bin/python arena_compress.py files/quarry-vtt.png files/quarry-vtt-grid.png
+
+Open `files/quarry.html` for the stills and both tabletop maps.
 
 ---
 

@@ -41,6 +41,9 @@
     background: rgba(220,190,140,.05); transition: border-color .2s, background .2s;
   }
   a.view:hover { border-color: rgba(220,190,140,.8); background: rgba(220,190,140,.12); }
+  p.alt { margin: 8px 0 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #7d7263; }
+  p.alt a { color: #b99a6c; text-decoration: none; border-bottom: 1px solid rgba(185,154,108,.35); padding-bottom: 2px; }
+  p.alt a:hover { color: #e6d8c2; border-color: rgba(220,190,140,.8); }
   footer { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: #5c5347; }
   @media (max-width: 720px) {
     .pair { grid-template-columns: 1fr; }
@@ -82,14 +85,17 @@
   <figure>
     <a href="arena-vtt.png"><img src="shot-vtt.jpg" alt="Top-down view of the ring court, without a grid"></a>
     <figcaption><span>Tabletop — gridless</span><span>4096 px PNG</span></figcaption>
+    <p class="alt"><a href="arena-vtt.jpg">Compressed copy · 4.2 MB JPEG, same 4096 px</a></p>
   </figure>
   <figure>
     <a href="arena-vtt-grid.png"><img src="shot-vtt-grid.jpg" alt="The same top-down view with a grid of five-foot squares"></a>
     <figcaption><span>Tabletop — 5 ft grid</span><span>100 px squares · 4096 px</span></figcaption>
+    <p class="alt"><a href="arena-vtt-grid.jpg">Compressed copy · 4.4 MB JPEG, grid still 100 px</a></p>
   </figure>
 </div>
 
 <a class="view" href="arena-3d.html">Open the 3D model</a>
+<a class="view" href="quarry.html">The quarry court &rarr;</a>
 
 <footer>Blender 4.2.3 · Cycles CPU · procedural</footer>
 </body>

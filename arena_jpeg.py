@@ -2,7 +2,8 @@
 
     blender -b -P arena_jpeg.py -- files/arena-hero-2k.png [more.png ...]
 
-arena-<name>.png writes shot-<name>.jpg next to it, long edge at most 1400 px.
+arena-<name>.png writes shot-<name>.jpg and quarry-<name>.png writes shot-quarry-<name>.jpg
+next to it, long edge at most 1400 px.
 """
 import bpy
 import os
@@ -25,6 +26,8 @@ def jpeg_name(path):
     stem = os.path.splitext(os.path.basename(path))[0]
     if stem.startswith("arena-"):
         stem = "shot-" + stem[len("arena-"):]
+    elif stem.startswith("quarry-"):
+        stem = "shot-quarry-" + stem[len("quarry-"):]
     return os.path.join(os.path.dirname(path), stem + ".jpg")
 
 
