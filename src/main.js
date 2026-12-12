@@ -9,6 +9,7 @@ import {
   WALL_BASE,
 } from "./mapWall.js";
 import { buildSite } from "./buildScene.js";
+import { buildLevelData } from "./levelData.js";
 import { skyTexture } from "./textures.js";
 
 const app = document.getElementById("app");
@@ -170,6 +171,8 @@ window.riverwatch = {
   camera,
   controls,
   setView,
+  // the same place as a game or map tool can read it
+  levelData: buildLevelData(root, { variant: WAR ? "war" : "base" }),
   jump(pos, target) {
     camera.position.copy(pos);
     controls.target.copy(target);

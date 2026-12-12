@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { buildSite } from "./buildScene.js";
+import { buildLevelData } from "./levelData.js";
 
 const status = document.getElementById("status");
 const log = document.getElementById("log");
@@ -104,16 +105,43 @@ export function exportSiteGlb({
   });
 }
 
+/** Write the level data out as a JSON file, next to the GLBs. */
+function exportLevelJson(variant) {
+  const { root } = buildSite({ variant });
+  const data = buildLevelData(root, { variant });
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const filename = variant === "war" ? "riverwatch-warparty-level.json" : "riverwatch-level.json";
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  say(`wrote ${filename} (${(blob.size / 1024).toFixed(1)} kB)`);
+  note(`${data.objects.length} placements · ${data.wall.corners.length} corners`);
+}
+
 if (status) {
-  const WAR = new URLSearchParams(location.search).get("variant") === "war";
-  exportSiteGlb({
-    variant: WAR ? "war" : "base",
-    filename: WAR ? "riverwatch-warparty.glb" : "riverwatch-junkyard.glb",
-  })
-    .then(() => {
+  const params = new URLSearchParams(location.search);
+  const WAR = params.get("variant") === "war";
+  if (params.has("level")) {
+    try {
+      exportLevelJson(WAR ? "war" : "base");
       window.__exportDone = true;
-    })
-    .catch((error) => {
+    } catch (error) {
       window.__exportError = String(error);
-    });
+    }
+  } else {
+    exportSiteGlb({
+      variant: WAR ? "war" : "base",
+      filename: WAR ? "riverwatch-warparty.glb" : "riverwatch-junkyard.glb",
+    })
+      .then(() => {
+        window.__exportDone = true;
+      })
+      .catch((error) => {
+        window.__exportError = String(error);
+      });
+  }
 }

@@ -136,8 +136,12 @@ const PAINT = [
   "#746a58",
 ];
 
+export function paintAt(rnd) {
+  return PAINT[Math.floor(rnd() * PAINT.length)];
+}
+
 export function randomPaint() {
-  return PAINT[Math.floor(Math.random() * PAINT.length)];
+  return paintAt(Math.random);
 }
 
 const _primer = new THREE.Color(0x6f6555);
@@ -151,19 +155,22 @@ const _scale = new THREE.Vector3();
  * bale variant), so a mile of scrap wall draws in a handful of calls.
  */
 export class BaleField {
-  constructor() {
+  constructor(seed = 1337) {
+    // one seeded stream for paint, variant and squash, so a rebuild of the same
+    // scene lands the same bales in the same colours
+    this.rnd = seeded(seed);
     this.variants = [makeBale(3), makeBale(19), makeBale(41)];
     this.slots = [[], [], []];
     this.count = 0;
     this.wallBales = 0;
   }
 
-  add({ x, y, z, yaw = 0, lean = 0, roll = 0, scale = 1, color = randomPaint(), variant }) {
-    const v = variant ?? Math.floor(Math.random() * 3);
+  add({ x, y, z, yaw = 0, lean = 0, roll = 0, scale = 1, color = paintAt(this.rnd), variant }) {
+    const v = variant ?? Math.floor(this.rnd() * 3);
     _euler.set(lean, yaw, roll, "YXZ");
     _quat.setFromEuler(_euler);
     _pos.set(x, y, z);
-    _scale.set(scale, scale * (0.97 + Math.random() * 0.06), scale);
+    _scale.set(scale, scale * (0.97 + this.rnd() * 0.06), scale);
     const matrix = new THREE.Matrix4().compose(_pos, _quat, _scale);
     // knock the paint back towards primer so a thousand bales do not read as
     // a box of toy bricks

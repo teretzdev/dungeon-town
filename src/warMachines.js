@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { seeded } from "./textures.js";
-import { randomPaint, BALE_H } from "./carBale.js";
+import { paintAt, BALE_H } from "./carBale.js";
 import { closestOnPath, outwardNormal, pathAt, perimeter } from "./mapWall.js";
 import { pickInside } from "./props.js";
 import { box, tube, strut, addMerged } from "./parts.js";
@@ -87,7 +87,7 @@ const TRUCK_TINTS = ["#6d4a35", "#464f52", "#5f5a46", "#52393a", "#39443f", "#5c
  * A box truck in local space with its wheels on y = 0, +x forward. `armour`
  * throws scrap plate over the cab and box, `gun` bolts a .50 cal to the roof.
  */
-function addBoxTruck(parent, mats, { tint, armour = true, gun = true, rnd = Math.random } = {}) {
+function addBoxTruck(parent, mats, { tint, armour = true, gun = true, rnd = seeded(4242) } = {}) {
   const grp = new THREE.Group();
   const { paint, dark, rubber } = truckParts();
   const mat = mats.paint.clone();
@@ -113,6 +113,7 @@ function addBoxTruck(parent, mats, { tint, armour = true, gun = true, rnd = Math
   }
   if (gun) {
     const mount = new THREE.Group();
+    mount.name = "roof fifty cal";
     mount.position.set(-0.95, 3.92, 0);
     mountFifty(mount, mats, { pitch: 0.06, tint: 0x3f4636 });
     grp.add(mount);
@@ -384,7 +385,7 @@ export function buildWarCranes(scene, field, mats, poly, baseY) {
         yaw: grp.rotation.y + 0.6,
         roll: 0.2,
         scale: 1.03,
-        color: randomPaint(),
+        color: paintAt(rnd),
       });
     }
   }
