@@ -744,6 +744,11 @@ cam("cam_court", (15.0, 4.5, 12.5), (23.4, 12.0, -0.2), lens=38.0)
 plan = cam("cam_plan", (0, 0, 100.0), (0, 0, 0), lens=50.0, ortho=74.0)
 plan.constraints.clear()
 plan.rotation_euler = (0, 0, 0)
+# tabletop camera: straight down, framed on the precinct. At 4096 px the ortho width
+# makes one 5 ft square (1.524 m) exactly 100 px, so a grid of 100 px squares fits.
+vtt = cam("cam_vtt", (0, 4.35, 100.0), (0, 4.35, 0.0), lens=50.0, ortho=62.423)
+vtt.constraints.clear()
+vtt.rotation_euler = (0, 0, 0)
 scene.camera = bpy.data.objects["cam_hero"]
 
 # ------------------------------------------------------------------ render

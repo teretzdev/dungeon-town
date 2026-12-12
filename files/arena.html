@@ -33,6 +33,7 @@
   }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; width: 100%; max-width: 1320px; }
   .pair figure { max-width: none; }
+  figure a { display: block; }
   a.view {
     display: inline-block; margin-top: 6px; padding: 13px 26px; border-radius: 999px;
     border: 1px solid rgba(220,190,140,.35); color: #e6d8c2; text-decoration: none;
@@ -74,6 +75,17 @@
   <figure>
     <img src="arena-plan.png" alt="Orthographic plan view of the precinct">
     <figcaption><span>Plan</span><span>1100 px, orthographic</span></figcaption>
+  </figure>
+</div>
+
+<div class="pair">
+  <figure>
+    <a href="arena-vtt.png"><img src="shot-vtt.jpg" alt="Top-down view of the ring court, without a grid"></a>
+    <figcaption><span>Tabletop — gridless</span><span>4096 px PNG</span></figcaption>
+  </figure>
+  <figure>
+    <a href="arena-vtt-grid.png"><img src="shot-vtt-grid.jpg" alt="The same top-down view with a grid of five-foot squares"></a>
+    <figcaption><span>Tabletop — 5 ft grid</span><span>100 px squares · 4096 px</span></figcaption>
   </figure>
 </div>
 

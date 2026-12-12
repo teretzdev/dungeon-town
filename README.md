@@ -24,6 +24,10 @@ suite, a north plaza and a gatehouse whose passage steps down into the bowl.
   finals, then name any of `hero bowl gate plan`. `-- hero2k` renders the single
   presentation hero (2048 px, 112 samples) to `arena-hero-2k.png`; `ARENA_RES` and
   `ARENA_SAMPLES` override its size and sample count.
+- `arena_shots.py -- vtt` renders the tabletop map: straight down, framed on the
+  precinct, 4096 px and 8-bit, so one 5 ft square is exactly 100 px.
+- `arena_grid.py` — draws a uniform mid-grey grid over a top-down render, centred
+  with equal margins (`arena-vtt.png` becomes `arena-vtt-grid.png`).
 - `arena_jpeg.py` — turns a rendered PNG into a chat-sized JPEG (long edge 1400 px).
 - `arena_glb.py` — exports `files/arena-diorama.glb` (flat palette, Draco).
 
@@ -31,7 +35,9 @@ suite, a north plaza and a gatehouse whose passage steps down into the bowl.
     bl -b -P arena_scene.py
     bl -b files/arena-diorama.blend -P arena_shots.py -- full hero bowl gate plan
     bl -b files/arena-diorama.blend -P arena_shots.py -- hero2k
-    bl -b -P arena_jpeg.py -- files/arena-hero-2k.png
+    bl -b files/arena-diorama.blend -P arena_shots.py -- vtt
+    bl -b -P arena_grid.py -- files/arena-vtt.png
+    bl -b -P arena_jpeg.py -- files/arena-hero-2k.png files/arena-vtt.png files/arena-vtt-grid.png
     bl -b files/arena-diorama.blend -P arena_glb.py
 
 Open `files/arena.html` for the stills, or `files/arena-3d.html` for the interactive

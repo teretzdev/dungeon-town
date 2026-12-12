@@ -1,17 +1,23 @@
 """Render the ring-court shots from the saved blend.
 
-    blender -b files/arena-diorama.blend -P arena_shots.py -- [quick|full|hero2k] [shot...]
+    blender -b files/arena-diorama.blend -P arena_shots.py -- [quick|full|hero2k|vtt] [shot...]
 
 quick   560 px previews to preview-<name>.png, 14 samples
 full    final stills to arena-<name>.png at the sizes below
 hero2k  one 2048 px hero to arena-hero-2k.png, 112 samples
+vtt     one 4096 px tabletop map to arena-vtt.png, 48 samples, with no grid.
+        It renders as four saved tiles and joins them, so a stopped run resumes.
         (ARENA_RES / ARENA_SAMPLES override size and samples, for smoke tests)
+
+Draw the tabletop grid over arena-vtt.png with arena_grid.py.
 
 Shot names: hero bowl gate west plan.
 """
 import bpy
 import os
 import sys
+
+import numpy as np
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 mode = argv[0] if argv else "quick"
@@ -42,7 +48,7 @@ def render(name, cam, width, height, samples, filename, threshold=None):
     scene.cycles.samples = samples
     if threshold is not None:
         scene.cycles.adaptive_threshold = threshold
-    if name == "plan":
+    if name in ("plan", "vtt"):
         scene.view_settings.view_transform = 'Standard'
         scene.view_settings.look = 'None'
         scene.view_settings.exposure = 0.0
@@ -55,7 +61,57 @@ def render(name, cam, width, height, samples, filename, threshold=None):
     print("SHOT", name, filename)
 
 
-if mode == "hero2k":
+def vtt_tiles(size, samples):
+    """Render the tabletop map as four border tiles, then join them.
+
+    Each tile is kept on disk, so a stopped run starts at the tile it reached
+    instead of at the first sample. The four files are removed after the join.
+    """
+    half = size // 2
+    tiles = []
+    for row in (0, 1):
+        for col in (0, 1):
+            name = "vtt-tile-%d%d.png" % (row, col)
+            path = os.path.join(out, name)
+            if os.path.exists(path) and os.path.getsize(path) > 100000:
+                print("VTT tile kept", name)
+            else:
+                scene.render.use_border = True
+                scene.render.use_crop_to_border = True
+                scene.render.border_min_x = col / 2.0
+                scene.render.border_max_x = (col + 1) / 2.0
+                scene.render.border_min_y = row / 2.0
+                scene.render.border_max_y = (row + 1) / 2.0
+                render("vtt", "cam_vtt", size, size, samples, name, 0.02)
+            tiles.append((row, col, path))
+    scene.render.use_border = False
+
+    canvas = np.zeros((size, size, 4), dtype=np.float32)
+    for row, col, path in tiles:
+        tile = bpy.data.images.load(path)
+        buf = np.empty(half * half * 4, dtype=np.float32)
+        tile.pixels.foreach_get(buf)
+        canvas[row * half:(row + 1) * half, col * half:(col + 1) * half] = buf.reshape(half, half, 4)
+        bpy.data.images.remove(tile)
+
+    joined = bpy.data.images.new("arena-vtt", size, size, alpha=True)
+    joined.pixels.foreach_set(canvas.ravel())
+    joined.filepath_raw = os.path.join(out, "arena-vtt.png")
+    joined.file_format = 'PNG'
+    joined.save()
+    print("VTT_JOINED", joined.size[0], "x", joined.size[1])
+    for _, _, path in tiles:
+        os.remove(path)
+
+
+if mode == "vtt":
+    size = int(os.environ.get("ARENA_RES", "4096"))
+    samples = int(os.environ.get("ARENA_SAMPLES", "48"))
+    # The denoiser fails at 4096 px on this machine, so this shot stays undenoised.
+    scene.cycles.use_denoising = False
+    scene.render.image_settings.color_depth = '8'
+    vtt_tiles(size, samples)
+elif mode == "hero2k":
     size = int(os.environ.get("ARENA_RES", "2048"))
     samples = int(os.environ.get("ARENA_SAMPLES", "112"))
     render("hero", "cam_hero", size, size, samples, "arena-hero-2k.png", 0.02)
