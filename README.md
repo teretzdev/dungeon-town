@@ -49,7 +49,7 @@ and facing. `window.riverwatch.levelData` holds the same object in the live app.
 ### Assets
 
 Stills are WebP at 2048×1536, about 1.8 MB for all eight. Both GLBs are texture-
-and meshopt-compressed (`gltf-transform webp` then `meshopt`): 812 kB and 925 kB
+and meshopt-compressed (`gltf-transform webp` then `meshopt`): 950 kB and 1.06 MB
 against 5.2 MB and 6.9 MB raw. The viewer registers `MeshoptDecoder` for that
 reason; a plain `GLTFLoader` cannot open them. Blender needs 5.2 or later to
 import a meshopt GLB, or the Compressed GLB Importer add-on on 4.2.
