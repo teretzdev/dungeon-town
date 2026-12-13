@@ -106,6 +106,17 @@ export function loadQuality(store: ReadStore | null = localStore()): Quality {
   }
 }
 
+/** The display choice this browser already holds, or null on a first visit. */
+export function savedQuality(store: ReadStore | null = localStore()): Quality | null {
+  if (!store) return null;
+  try {
+    const raw = store.getItem(DISPLAY_KEY);
+    return raw && isQuality(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 export function saveQuality(value: Quality, store: WriteStore | null = localStore()): boolean {
   if (!store) return false;
   try {

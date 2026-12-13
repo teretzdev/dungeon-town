@@ -6,11 +6,13 @@ interface Props {
   kicker?: string;
   title: string;
   wide?: boolean;
+  /** Stand to the side of the screen, so the room behind stays in view. */
+  docked?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
-export default function Dialog({ kicker, title, wide, onClose, children }: Props) {
+export default function Dialog({ kicker, title, wide, docked, onClose, children }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -25,9 +27,9 @@ export default function Dialog({ kicker, title, wide, onClose, children }: Props
   }, [onClose]);
 
   return (
-    <div className="dialog-backdrop" onClick={onClose} role="presentation">
+    <div className={`dialog-backdrop${docked ? ' docked' : ''}`} onClick={onClose} role="presentation">
       <section
-        className={`dialog ${wide ? 'wide' : ''}`}
+        className={`dialog ${wide ? 'wide' : ''}${docked ? ' docked' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -30,6 +30,8 @@ interface Props {
   onReturn: () => void;
   /** True when this fight was picked up from a reload rather than just deployed. */
   resume?: boolean;
+  /** Run the scene on the bridge holomap, with the room behind the HUD. */
+  inset?: boolean;
 }
 
 /** Simulation step, and how often the opposition gets to act. */
@@ -57,7 +59,7 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-export default function Play({ state, setState, onReturn, resume = false }: Props) {
+export default function Play({ state, setState, onReturn, resume = false, inset = false }: Props) {
   const [target, setTarget] = useState<string | null>(null);
   const [pushArmed, setPushArmed] = useState(false);
   const [sheetsOpen, setSheetsOpen] = useState(false);
@@ -169,6 +171,15 @@ export default function Play({ state, setState, onReturn, resume = false }: Prop
   }, [state.units, target]);
 
   useEffect(() => () => window.clearTimeout(cardTimer.current), []);
+
+  // Escape puts the sheets away.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSheetsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const chosen = state.units.find((u) => u.id === target) ?? null;
   const now = performance.now();
@@ -295,7 +306,7 @@ export default function Play({ state, setState, onReturn, resume = false }: Prop
     objective.kind === 'survive' ? `${Math.min(state.volleys, objective.volleys)}/${objective.volleys}` : null;
 
   return (
-    <main className={`stage ${reduced ? 'calm' : ''}`}>
+    <main className={`stage ${reduced ? 'calm' : ''}${inset ? ' inset' : ''}`}>
       <World
         mode="battle"
         className="stage-world"

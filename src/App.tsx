@@ -22,6 +22,10 @@ import Crawler from './ui/Crawler';
 import Setup from './ui/Setup';
 import Play from './ui/Play';
 import Replay from './ui/Replay';
+import { World } from './ui/World';
+import { walkerVariantFor } from './ui/Walker';
+import type { CrawlerView } from './world/crawler';
+import { loadQuality } from './world/quality';
 
 export default function App() {
   // One run per browser: the crawler sheet is the save file. An unfinished
@@ -33,6 +37,9 @@ export default function App() {
   const [resumed, setResumed] = useState(boot.scene !== null);
   // A loaded fight log plays on its own stage; it never touches the run.
   const [replay, setReplay] = useState<FightRecording | null>(null);
+  // The room the crew left from, and what they found when they came back.
+  const [fightFrom, setFightFrom] = useState<CrawlerView>('exterior');
+  const [arrive, setArrive] = useState<{ room: CrawlerView; note: string | null } | null>(null);
 
   useEffect(() => {
     if (campaign) saveCampaign(campaign);
@@ -47,8 +54,9 @@ export default function App() {
     if (pregen) setCampaign(newCampaign(pregen));
   };
 
-  const deploy = (encounterId: string, seed: number, mission?: Mission) => {
+  const deploy = (encounterId: string, seed: number, mission: Mission | undefined, from: CrawlerView = 'exterior') => {
     if (!campaign) return;
+    setFightFrom(from);
     const pregen = pregenById(campaign.pilotId);
     if (!pregen) return;
     const encounter = encounterById(encounterId);
@@ -75,10 +83,18 @@ export default function App() {
   };
 
   const returnToCrawler = () => {
+    let note: string | null = null;
     if (campaign && scene) {
       const pregen = pregenById(campaign.pilotId);
-      if (pregen) setCampaign(applyScene(campaign, pregen, scene));
+      if (pregen) {
+        const next = applyScene(campaign, pregen, scene);
+        setCampaign(next);
+        // The scene writes the damage home in the log; that is the note the
+        // crew reads when they walk back in.
+        note = next.log[next.log.length - 1]?.text ?? null;
+      }
     }
+    setArrive({ room: fightFrom, note });
     setScene(null);
     setResumed(false);
   };
@@ -88,6 +104,10 @@ export default function App() {
     setScene(null);
     setCampaign(null);
   };
+
+  const home = campaign ? pregenById(campaign.pilotId) : null;
+  // From the bridge, the job runs on the holomap you are standing at.
+  const onBridge = !!scene && fightFrom === 'bridge';
 
   return (
     <div className={`app${campaign && !scene && !replay ? ' app-hub' : ''}`}>
@@ -108,6 +128,25 @@ export default function App() {
 
       {replay ? (
         <Replay recording={replay} onExit={() => setReplay(null)} />
+      ) : scene && onBridge ? (
+        <div className="fight-room">
+          <World
+            mode="crawler"
+            className="crawler-bg"
+            quality={loadQuality()}
+            view="bridge"
+            variant={home ? walkerVariantFor(home.mech.name) : undefined}
+            damaged={campaign && home ? campaign.sp < home.mech.maxSp : false}
+            gear={campaign ? [...campaign.systems, ...campaign.modules] : []}
+          />
+          <Play
+            inset
+            state={scene}
+            setState={(updater) => setScene((prev) => (prev ? updater(prev) : prev))}
+            onReturn={returnToCrawler}
+            resume={resumed}
+          />
+        </div>
       ) : scene ? (
         <Play
           state={scene}
@@ -122,6 +161,8 @@ export default function App() {
           onDeploy={deploy}
           onReset={resetRun}
           onReplay={setReplay}
+          startView={arrive?.room}
+          arrive={arrive?.note}
         />
       ) : (
         <Setup onSignOn={signOn} />

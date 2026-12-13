@@ -8,6 +8,7 @@ import { buildCrawler } from './legacy/crawler.js';
 import { buildCantina } from './legacy/cantina.js';
 import { buildInterior } from './legacy/interior.js';
 import { buildMechBay } from './legacy/mechbay.js';
+import { createMaterials } from './legacy/textures.js';
 import { buildWalker, type WalkerVariant } from '../three/walkerModel';
 import { buildWasteland, makeRenderer } from './wasteland';
 import { DEFAULT_QUALITY, QUALITY, type Quality } from './quality';
@@ -17,6 +18,16 @@ export type CrawlerView = 'exterior' | 'bridge' | 'cantina' | 'mechbay';
 
 type RoomId = Exclude<CrawlerView, 'exterior'>;
 
+/** What the run looks like from inside: food on, scrap banked, standing earned. */
+export interface RoomState {
+  /** Scrap in the bank, in every Tech Level. */
+  scrap: number;
+  /** True when this week's upkeep is paid: the cantina is serving. */
+  fed: boolean;
+  /** People out there who know the crew's name. */
+  pins: number;
+}
+
 export interface CrawlerRunHandle {
   resize(): void;
   dispose(): void;
@@ -24,6 +35,20 @@ export interface CrawlerRunHandle {
   setView(view: CrawlerView): void;
   /** Swap the frame in the bay and the one walking alongside. */
   setMech(mech: CrawlerMech): void;
+  /** Dress the rooms with this week's state. */
+  setRoomState(state: RoomState): void;
+  /** Turn the head: the arrow keys, from the hub. */
+  look(yaw: number, pitch: number): void;
+}
+
+/** What the hub asks the page to do on a click, or when the frames are slow. */
+export interface CrawlerHooks {
+  /** A hatch in the room was clicked: walk the crew to that room. */
+  onDoor?: (to: CrawlerView) => void;
+  /** The frame in the bay was clicked: open the fitting list beside it. */
+  onMech?: () => void;
+  /** The first seconds of the hub ran slow. */
+  onSlow?: (fps: number) => void;
 }
 
 /** The frame the run fields: its pattern, its damage, and the gear bolted to it. */
@@ -69,6 +94,13 @@ const ROOM_SHOTS: Record<RoomId, RoomShot> = {
     // to stand in the strip that is left.
     lift: -0.09,
   },
+};
+
+/** One hatch in each room, so the crew can walk on instead of cutting. */
+const HATCHES: Record<RoomId, { to: CrawlerView; name: string; at: THREE.Vector3; yaw: number; wide: number; high: number }> = {
+  bridge: { to: 'cantina', name: 'CANTINA', at: new THREE.Vector3(-2.74, -0.45, 1.2), yaw: Math.PI / 2, wide: 0.86, high: 1.7 },
+  cantina: { to: 'mechbay', name: 'MECH BAY', at: new THREE.Vector3(2.42, -0.5, 5.35), yaw: -Math.PI / 2, wide: 1.08, high: 1.86 },
+  mechbay: { to: 'bridge', name: 'BRIDGE', at: new THREE.Vector3(4.04, -0.55, 3.8), yaw: -Math.PI / 2, wide: 1.08, high: 1.9 },
 };
 
 /** A tall panel shows far less across a room than a wide one, so in a narrow
@@ -121,10 +153,43 @@ function mergeStatic(root: THREE.Object3D, skip?: Set<THREE.Object3D>): THREE.Gr
   return out;
 }
 
+/** A painted hatch plate, with the name of the room beyond it. */
+function hatchLabel(text: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const x = canvas.getContext('2d') as CanvasRenderingContext2D;
+  x.fillStyle = '#12100c';
+  x.fillRect(0, 0, 512, 128);
+  x.strokeStyle = '#d2601c';
+  x.lineWidth = 7;
+  x.strokeRect(4, 4, 504, 120);
+  x.fillStyle = '#e8b06a';
+  x.font = 'bold 54px "Arial Narrow", Impact, sans-serif';
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  x.fillText(text, 268, 66);
+  // a chevron, pointing the way the crew walks
+  x.fillStyle = '#d2601c';
+  x.beginPath();
+  x.moveTo(28, 44);
+  x.lineTo(46, 44);
+  x.lineTo(64, 64);
+  x.lineTo(46, 84);
+  x.lineTo(28, 84);
+  x.lineTo(46, 64);
+  x.closePath();
+  x.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function createCrawlerRun(
   canvas: HTMLCanvasElement,
   quality: Quality = DEFAULT_QUALITY,
   mechFit: CrawlerMech = {},
+  hooks: CrawlerHooks = {},
 ): CrawlerRunHandle {
   // How much of the walking town to build. "Ultra-low" keeps the hull and the
   // legs and drops the deck settlement, which is the slow part to build.
@@ -143,86 +208,11 @@ export function createCrawlerRun(
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 900);
   const world = buildWasteland(renderer, scene, { size: 320, dust: spec.dust, shadows: false });
 
-  // The walking settlement itself, from the imported crawler model. Flat
-  // materials and a few small painted textures: the legacy texture set takes
-  // many seconds to paint and is wasted at this distance.
-  const paint = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    draw(canvas.getContext('2d') as CanvasRenderingContext2D);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  };
-  const panel = paint(128, 128, (x) => {
-    x.fillStyle = '#cfc9bb';
-    x.fillRect(0, 0, 128, 128);
-    x.strokeStyle = 'rgba(40,44,43,0.35)';
-    x.lineWidth = 2;
-    for (let i = 0; i <= 2; i++) {
-      x.beginPath(); x.moveTo(i * 64, 0); x.lineTo(i * 64, 128); x.stroke();
-      x.beginPath(); x.moveTo(0, i * 64); x.lineTo(128, i * 64); x.stroke();
-    }
-    x.fillStyle = 'rgba(60,64,62,0.45)';
-    for (let i = 8; i < 128; i += 24) for (let j = 8; j < 128; j += 24) {
-      x.beginPath(); x.arc(i, j, 1.6, 0, Math.PI * 2); x.fill();
-    }
-  });
-  const ground = paint(128, 128, (x) => {
-    x.fillStyle = '#8b7b63';
-    x.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 600; i++) {
-      x.fillStyle = `rgba(${60 + Math.random() * 60 | 0},${52 + Math.random() * 50 | 0},40,0.35)`;
-      x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
-    }
-  });
-  const sign = paint(64, 16, (x) => {
-    x.fillStyle = '#1a1512';
-    x.fillRect(0, 0, 64, 16);
-    x.fillStyle = '#e8b06a';
-    x.fillRect(4, 5, 40, 6);
-  });
-  const leg = paint(128, 128, (x) => {
-    x.fillStyle = '#d3cebf';
-    x.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 160; i++) {
-      x.globalAlpha = 0.04;
-      x.fillStyle = Math.random() < 0.5 ? '#ffffff' : '#5e635b';
-      x.beginPath(); x.arc(Math.random() * 128, Math.random() * 128, 8 + Math.random() * 30, 0, Math.PI * 2); x.fill();
-    }
-    x.globalAlpha = 1;
-    x.strokeStyle = 'rgba(32,36,34,0.34)';
-    x.lineWidth = 2;
-    x.beginPath(); x.moveTo(64, 0); x.lineTo(64, 128); x.moveTo(0, 64); x.lineTo(128, 64); x.stroke();
-    x.fillStyle = 'rgba(28,32,30,0.35)';
-    for (let i = 8; i < 128; i += 16) for (let j = 8; j < 128; j += 16) {
-      x.beginPath(); x.arc(i + 6, j + 6, 1.5, 0, Math.PI * 2); x.fill();
-    }
-  });
-  const signs = new Proxy({}, { get: () => sign });
-  const textures = { panel, wall: panel, roof: panel, ground, leg, signs, decal: null };
-  const mat = (color: number, roughness = 0.7, metalness = 0.3) =>
-    new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const materials = {
-    hull: mat(0xc7bda8, 0.6, 0.35),
-    livery: mat(0xd2601c, 0.55, 0.35),
-    accent: mat(0xd2601c, 0.55, 0.35),
-    chassis: mat(0x3b4042, 0.65, 0.5),
-    // running gear wears a heavier, dirtier paint than the hull
-    legPlate: new THREE.MeshStandardMaterial({ map: leg, bumpMap: leg, bumpScale: 0.02, color: 0x59625f, roughness: 0.82, metalness: 0.42 }),
-    legDark: new THREE.MeshStandardMaterial({ map: leg, color: 0x24292a, roughness: 0.9, metalness: 0.45 }),
-    legDust: new THREE.MeshStandardMaterial({ map: leg, bumpMap: leg, bumpScale: 0.015, color: 0x4c463a, roughness: 0.94, metalness: 0.22 }),
-    steel: mat(0xa9aeb1, 0.4, 1),
-    rubber: mat(0x17191a, 0.95, 0.05),
-    hazard: mat(0xd8a12a, 0.6, 0.4),
-    glass: new THREE.MeshStandardMaterial({ color: 0xdfeef2, transparent: true, opacity: 0.2, roughness: 0.1 }),
-    ember: new THREE.MeshStandardMaterial({ color: 0x2a1c08, emissive: 0xffd8a0, emissiveIntensity: 1.4 }),
-    decal: null,
-    grating: null,
-    screens: [],
-  };
+  // The imported crawler's own paint: plate seams, rivets, rust runs, painted
+  // bay signs and the bow decal. The wasteland has already painted that set, so
+  // the hull and the rooms borrow it instead of a second, flat one.
+  const textures = world.textures;
+  const materials = createMaterials(textures);
   // The whole machine: hull, legs, gear, the scavenger layers and the town on
   // the deck. Static parts are merged by material; the moving parts (tarps,
   // banners, flags, awnings) are left out and animated each frame.
@@ -277,9 +267,158 @@ export function createCrawlerRun(
   // The rooms borrow the imported crawler's own signs, screens and holomap.
   const roomTex = world.textures;
 
+  /** Everything a room shows about the run, kept beside the room. */
+  let roomState: RoomState = { scrap: 0, fed: false, pins: 0 };
+  const propGroups: Partial<Record<RoomId, THREE.Group>> = {};
+
+  const pinMat = new THREE.MeshStandardMaterial({ color: 0x2a1c0a, emissive: 0xffc267, emissiveIntensity: 2.4, roughness: 0.5 });
+  const crateMat = new THREE.MeshStandardMaterial({ map: textures.panel, color: 0x7a5539, roughness: 0.95, metalness: 0.25 });
+  const palletMat = new THREE.MeshStandardMaterial({ map: textures.panel, color: 0x6b5a3d, roughness: 1, metalness: 0.1 });
+  const jacket = (color: number) => new THREE.MeshStandardMaterial({ map: textures.panel, color, roughness: 0.92, metalness: 0.06 });
+
+  /** A crew member waiting at the counter, with a tray at chest height. */
+  const patron = (x: number, z: number, ry: number, cloth: THREE.Material) => {
+    const p = new THREE.Group();
+    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 1.0, 8), materials.chassis);
+    legs.position.y = 0.5;
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.62, 9), cloth);
+    torso.position.y = 1.28;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), materials.hull);
+    head.position.y = 1.72;
+    const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 10), materials.steel);
+    tray.position.set(0, 1.06, 0.24);
+    p.add(legs, torso, head, tray);
+    p.position.set(x, -1.46, z);
+    p.rotation.y = ry;
+    return p;
+  };
+
+  /** The props each room shows for the current state of the run. */
+  const buildProps = (id: RoomId): void => {
+    const have = propGroups[id];
+    if (have) {
+      have.parent?.remove(have);
+      have.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) m.geometry.dispose();
+      });
+    }
+    const g = new THREE.Group();
+
+    if (id === 'bridge') {
+      // A pin on the holomap for every face who will take the crew's word.
+      const count = Math.max(0, Math.min(8, Math.round(roomState.pins)));
+      for (let i = 0; i < count; i++) {
+        const a = i * 2.1 + 0.4;
+        const r = 0.34 + (i % 3) * 0.14;
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.14, 8), pinMat);
+        pin.position.set(Math.cos(a) * r, -0.71, 0.78 + Math.sin(a) * r * 0.9);
+        g.add(pin);
+      }
+      // The crawler itself: a steady ring at the edge of the map.
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 6, 18), pinMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(0.52, -0.76, 0.5);
+      g.add(ring);
+    } else if (id === 'cantina') {
+      if (roomState.fed) {
+        // The counter is serving: a queue in the aisle, mugs on the near table
+        // and the lamps up over it, so a fed crawler reads from the hatch.
+        g.add(patron(-0.9, 3.3, 0.12, jacket(0x415c52)));
+        g.add(patron(0.1, 3.42, -0.1, jacket(0x7c4b2c)));
+        g.add(patron(0.95, 3.28, 0.2, jacket(0x3d4a5c)));
+        for (const [mx, mz] of [[-1.05, 2.18], [0.35, 2.45], [0.9, 2.4]]) {
+          const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.11, 8), materials.hull);
+          mug.position.set(mx, -0.55, mz);
+          g.add(mug);
+        }
+        const warm = new THREE.PointLight(0xffc48a, 11, 7, 2);
+        warm.position.set(-0.1, 1.1, 3.0);
+        g.add(warm);
+      } else {
+        // Nothing is cooking: the tables are bare and the trays are stacked.
+        for (let i = 0; i < 3; i++) {
+          const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 0.03, 12), materials.steel);
+          tray.position.set(-1.1, -0.6 + i * 0.035, 2.2);
+          g.add(tray);
+        }
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.11, 8), materials.hull);
+        cup.position.set(0.2, -0.56, 2.4);
+        cup.rotation.z = Math.PI / 2;
+        g.add(cup);
+      }
+    } else {
+      // The Mech bay: the bank on the deck, in crates.
+      const crates = Math.min(9, Math.max(0, Math.round(roomState.scrap / 5)));
+      if (crates > 0) {
+        const pallet = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 1.2), palletMat);
+        pallet.position.set(0.05, -1.7 + 0.06, 5.2);
+        g.add(pallet);
+        for (let i = 0; i < crates; i++) {
+          const row = Math.floor(i / 3);
+          const col = i % 3;
+          const box = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.5, 0.54), crateMat);
+          box.position.set(-0.38 + col * 0.56, -1.7 + 0.37 + row * 0.52, 5.2 + (col % 2 === 0 ? -0.04 : 0.04));
+          box.rotation.y = (i % 3) * 0.14 - 0.14;
+          g.add(box);
+        }
+      }
+    }
+
+    propGroups[id] = g;
+    rooms[id]?.add(g);
+  };
+
   // Built on first visit: each room costs time and memory, and most visits
   // never go inside.
   let mechSlot: THREE.Group | null = null;
+  const markMech = (o: THREE.Object3D) =>
+    o.traverse((n) => {
+      n.userData.mech = 'frame';
+    });
+
+  const buildHatch = (id: RoomId): THREE.Group => {
+    const spec2 = HATCHES[id];
+    const g = new THREE.Group();
+    g.position.copy(spec2.at);
+    g.rotation.y = spec2.yaw;
+
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(spec2.wide + 0.2, spec2.high + 0.2, 0.12), materials.chassis);
+    g.add(frame);
+    const glowRim = new THREE.Mesh(
+      new THREE.PlaneGeometry(spec2.wide + 0.04, spec2.high + 0.04),
+      new THREE.MeshBasicMaterial({ color: 0xffa552, toneMapped: false }),
+    );
+    glowRim.position.z = 0.07;
+    g.add(glowRim);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(spec2.wide, spec2.high, 0.05), materials.hull);
+    leaf.position.z = 0.09;
+    g.add(leaf);
+    // ribs across the leaf, and a handle
+    for (let i = 0; i < 4; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(spec2.wide - 0.1, 0.05, 0.04), materials.chassis);
+      rib.position.set(0, -spec2.high / 2 + 0.28 + i * ((spec2.high - 0.5) / 3), 0.12);
+      g.add(rib);
+    }
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 8), materials.steel);
+    handle.position.set(spec2.wide / 2 - 0.16, 0.05, 0.16);
+    handle.rotation.z = Math.PI / 2;
+    g.add(handle);
+
+    // the sign over the hatch, so the way on is readable
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.82, 0.21),
+      new THREE.MeshBasicMaterial({ map: hatchLabel(spec2.name), toneMapped: false }),
+    );
+    label.position.set(0, spec2.high / 2 + 0.23, 0.1);
+    g.add(label);
+
+    g.traverse((o) => {
+      o.userData.door = spec2.to;
+    });
+    return g;
+  };
+
   const ensureRoom = (id: RoomId): THREE.Group => {
     const have = rooms[id];
     if (have) return have;
@@ -289,15 +428,26 @@ export function createCrawlerRun(
         : id === 'cantina'
           ? buildCantina(materials, roomTex)
           : buildMechBay(materials, roomTex, { mech: buildMech() });
-    if (id === 'mechbay') mechSlot = (builtRoom as { mechSlot?: THREE.Group }).mechSlot ?? null;
+    if (id === 'mechbay') {
+      mechSlot = (builtRoom as { mechSlot?: THREE.Group }).mechSlot ?? null;
+      if (mechSlot) markMech(mechSlot);
+    }
     const group = builtRoom.group as THREE.Group;
     crawler.updateMatrixWorld(true);
     group.position.copy(roomAnchors[id]).applyMatrix4(crawler.matrixWorld);
     group.visible = false;
+    group.add(buildHatch(id));
     scene.add(group);
     rooms[id] = group;
     eyes[id] = group.position.clone().add(ROOM_SHOTS[id].stand);
+    buildProps(id);
     return group;
+  };
+
+  const setRoomState = (next: RoomState) => {
+    if (next.scrap === roomState.scrap && next.fed === roomState.fed && next.pins === roomState.pins) return;
+    roomState = { scrap: next.scrap, fed: next.fed, pins: next.pins };
+    (Object.keys(rooms) as RoomId[]).forEach((id) => buildProps(id));
   };
 
   const narrowness = () =>
@@ -308,6 +458,7 @@ export function createCrawlerRun(
     look: { yaw: Math.PI, pitch: -0.13 },
     tween: null as null | { p0: THREE.Vector3; p1: THREE.Vector3; q0: THREE.Quaternion; q1: THREE.Quaternion; t: number; dur: number },
     dragging: false,
+    moved: 0,
     lastX: 0,
     lastY: 0,
   };
@@ -374,7 +525,48 @@ export function createCrawlerRun(
     }
     if (mechSlot) {
       mechSlot.clear();
-      mechSlot.add(buildMech());
+      const frame = buildMech();
+      markMech(frame);
+      mechSlot.add(frame);
+    }
+  };
+
+  const clampLook = () => {
+    view.look.pitch = Math.max(-0.9, Math.min(0.5, view.look.pitch));
+    view.look.yaw = Math.max(Math.PI - 1.5, Math.min(Math.PI + 1.5, view.look.yaw));
+  };
+
+  /* ---------------- clicking a hatch, or the frame in the bay ---------------- */
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
+  const tagOf = (start: THREE.Object3D | null, key: string): string | null => {
+    for (let n = start; n; n = n.parent) {
+      const value = n.userData[key];
+      if (typeof value === 'string') return value;
+    }
+    return null;
+  };
+
+  /** What the click landed on, if it was a thing you can walk to or work on. */
+  const pick = (clientX: number, clientY: number) => {
+    if (view.mode === 'exterior' || view.tween) return;
+    const group = rooms[view.mode as RoomId];
+    if (!group) return;
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObject(group, true);
+    for (const hit of hits) {
+      const door = tagOf(hit.object, 'door');
+      if (door) {
+        hooks.onDoor?.(door as CrawlerView);
+        return;
+      }
+      if (tagOf(hit.object, 'mech')) {
+        hooks.onMech?.();
+        return;
+      }
     }
   };
 
@@ -382,25 +574,55 @@ export function createCrawlerRun(
   const onDown = (e: PointerEvent) => {
     if (view.mode === 'exterior' || view.tween) return;
     view.dragging = true;
+    view.moved = 0;
     view.lastX = e.clientX;
     view.lastY = e.clientY;
-    canvas.setPointerCapture?.(e.pointerId);
+    try {
+      canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      // a pointer the browser no longer tracks: the drag still works
+    }
   };
   const onMove = (e: PointerEvent) => {
     if (!view.dragging) return;
     view.look.yaw -= (e.clientX - view.lastX) * 0.0035;
     view.look.pitch -= (e.clientY - view.lastY) * 0.0035;
-    view.look.pitch = Math.max(-0.9, Math.min(0.5, view.look.pitch));
-    view.look.yaw = Math.max(Math.PI - 1.5, Math.min(Math.PI + 1.5, view.look.yaw));
+    view.moved += Math.abs(e.clientX - view.lastX) + Math.abs(e.clientY - view.lastY);
+    clampLook();
     view.lastX = e.clientX;
     view.lastY = e.clientY;
   };
-  const onUp = () => {
+  const onUp = (e: PointerEvent) => {
+    if (!view.dragging) return;
     view.dragging = false;
+    // A drag looks around; a tap on a hatch walks, a tap on the frame opens it.
+    if (view.moved < 8) pick(e.clientX, e.clientY);
   };
+  // The arrow keys turn the head, so the rooms can be looked at without a mouse.
+  const onKey = (e: KeyboardEvent) => {
+    if (view.mode === 'exterior') return;
+    const target = e.target as HTMLElement | null;
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+    const step = 0.1;
+    if (e.key === 'ArrowLeft') view.look.yaw += step;
+    else if (e.key === 'ArrowRight') view.look.yaw -= step;
+    else if (e.key === 'ArrowUp') view.look.pitch += step;
+    else if (e.key === 'ArrowDown') view.look.pitch -= step;
+    else return;
+    clampLook();
+    e.preventDefault();
+  };
+
+  const look = (yaw: number, pitch: number) => {
+    view.look.yaw += yaw;
+    view.look.pitch += pitch;
+    clampLook();
+  };
+
   canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('keydown', onKey);
 
   const resize = () => {
     const w = canvas.clientWidth || window.innerWidth;
@@ -416,13 +638,28 @@ export function createCrawlerRun(
   let t = 0;
   let lastScreen = -1;
   let disposed = false;
+  // The first seconds decide whether this machine can carry the deck town.
+  let probeFrames = 0;
+  let probeTime = 0;
+  let probed = false;
 
   const frame = (now: number) => {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 0.05);
+    const raw = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(raw, 0.05);
     last = now;
     t += dt;
+
+    if (!probed) {
+      probeFrames += 1;
+      probeTime += raw;
+      if (probeFrames > 8) {
+        probed = true;
+        const fps = probeFrames / Math.max(0.001, probeTime);
+        if (fps < 12) hooks.onSlow?.(fps);
+      }
+    }
 
     world.update(dt, t);
     const sway = still ? 0 : t;
@@ -491,12 +728,15 @@ export function createCrawlerRun(
     resize,
     setView,
     setMech,
+    setRoomState,
+    look,
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
       canvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('keydown', onKey);
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.geometry) m.geometry.dispose();

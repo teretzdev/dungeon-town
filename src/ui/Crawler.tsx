@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SITES, WORLD_NPCS } from '../data/world';
 import { pregenById } from '../data/pregens';
 import { bankTotal, deployable, exportSave, importSave, type Campaign } from '../engine/campaign';
 import type { Mission } from '../engine/missions';
 import { parseRecording, type FightRecording } from '../engine/recorder';
-import { QUALITY, QUALITY_ORDER, loadQuality, saveQuality, type Quality } from '../world/quality';
-import type { CrawlerView } from '../world/crawler';
+import { QUALITY, QUALITY_ORDER, loadQuality, saveQuality, savedQuality, type Quality } from '../world/quality';
+import type { CrawlerView, RoomState } from '../world/crawler';
 import { Gauge } from './Instruments';
 import { World } from './World';
 import { walkerVariantFor } from './Walker';
@@ -20,9 +20,14 @@ import Log from './crawler/Log';
 interface Props {
   campaign: Campaign;
   onChange: (c: Campaign) => void;
-  onDeploy: (encounterId: string, seed: number, mission?: Mission) => void;
+  /** `from` is the room the crew deployed from; the bridge fights on its holomap. */
+  onDeploy: (encounterId: string, seed: number, mission: Mission | undefined, from: CrawlerView) => void;
   onReset: () => void;
   onReplay: (recording: FightRecording) => void;
+  /** The room to come home to, after a job. */
+  startView?: CrawlerView;
+  /** What happened out there, shown once the crew is back aboard. */
+  arrive?: string | null;
 }
 
 type PanelId = 'board' | 'bay' | 'downtime' | 'workshop' | 'sites' | 'log' | 'files' | 'display';
@@ -58,21 +63,47 @@ const ROOMS: Record<
 
 const VIEWS: CrawlerView[] = ['exterior', 'bridge', 'cantina', 'mechbay'];
 
-export default function Crawler({ campaign, onChange, onDeploy, onReset, onReplay }: Props) {
+export default function Crawler({ campaign, onChange, onDeploy, onReset, onReplay, startView = 'exterior', arrive = null }: Props) {
   const pregen = pregenById(campaign.pilotId);
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 90000) + 10000);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(arrive);
   // How much of the town the hub builds. Saved in this browser.
   const [quality, setQuality] = useState<Quality>(() => loadQuality());
   // Where the camera stands: outside the hull, or in one of its rooms.
-  const [view, setView] = useState<CrawlerView>('exterior');
+  const [view, setView] = useState<CrawlerView>(startView);
   // Close the popup on a choice, so the hub itself shows the new detail.
   const choose = (next: Quality) => {
     setQuality(next);
     saveQuality(next);
     setPanel(null);
   };
+  // A first visit is measured: a slow machine gets a lighter hub without the
+  // player having to find the display setting.
+  const autoTried = useRef(false);
+  const handleSlow = () => {
+    if (autoTried.current) return;
+    autoTried.current = true;
+    if (savedQuality()) return;
+    if (quality === 'high' || quality === 'gpu') {
+      const next: Quality = quality === 'gpu' ? 'high' : 'low';
+      setQuality(next);
+      saveQuality(next);
+      setNote(`Display set to ${QUALITY[next].label}: the hub was slow to draw.`);
+    }
+  };
+  // Keyboard: 1-4 walk, Escape closes a panel.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.key === 'Escape') setPanel(null);
+      const index = Number(event.key) - 1;
+      if (index >= 0 && index < VIEWS.length) setView(VIEWS[index]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLInputElement>(null);
 
@@ -91,11 +122,18 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
   }
 
   const mech = pregen.mech;
-  const missing = mech.maxSp - campaign.sp;
+  // What the rooms show about this week: the bank, the counter and the names.
+  const roomState: RoomState = {
+    scrap: bankTotal(campaign.scrap),
+    fed: campaign.upkeepPaid,
+    pins: Object.keys(campaign.standing).length,
+  };
+  const lastLog = campaign.log[campaign.log.length - 1]?.text ?? null;
   // What the run has bolted on, in mount order: the bay shows this fit.
   const fit = [...campaign.systems, ...campaign.modules];
   const mounted = fit.length;
-  const damaged = campaign.sp <= mech.maxSp / 3;
+  // Any missing plate shows on the frame in the bay, not only a wreck.
+  const damaged = campaign.sp < mech.maxSp;
   const canDeploy = deployable(campaign);
   const close = () => setPanel(null);
 
@@ -144,6 +182,10 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
         className="crawler-bg"
         quality={quality}
         view={view}
+        roomState={roomState}
+        onDoor={setView}
+        onMech={() => setPanel('bay')}
+        onSlow={handleSlow}
         variant={walkerVariantFor(mech.name)}
         damaged={damaged}
         gear={fit}
@@ -217,12 +259,27 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
               Inside &middot; {ROOMS[view].title}
             </span>
             <p>{ROOMS[view].line}</p>
+            {view === 'bridge' && (
+              <p className="crawler-room-fit">
+                {roomState.pins
+                  ? `${roomState.pins} of the faces out there will take your word`
+                  : 'No standing yet: every face out there is a stranger'}
+              </p>
+            )}
+            {view === 'cantina' && (
+              <>
+                <p className="crawler-room-fit">
+                  {roomState.fed ? 'The counter is serving.' : 'The counter is cold: upkeep is due.'}
+                </p>
+                {lastLog && <p className="crawler-room-line">{lastLog}</p>}
+              </>
+            )}
             {view === 'mechbay' && (
               <p className="crawler-room-fit">
                 {fit.length ? `Mounted: ${fit.join(' \u00b7 ')}` : 'Bare chassis: no Systems or Modules bolted on.'}
               </p>
             )}
-            <p className="crawler-room-hint">Drag to look around.</p>
+            <p className="crawler-room-hint">Drag to look around, or click a hatch to walk on.</p>
           </div>
           <button className="ghost" onClick={() => setPanel(ROOMS[view].panel)}>
             {ROOMS[view].action}
@@ -258,12 +315,18 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
 
       {panel === 'board' && (
         <Dialog kicker={`Week ${campaign.week}`} title="Job board" wide onClose={close}>
-          <JobBoard campaign={campaign} seed={seed} onSeed={setSeed} canDeploy={canDeploy} onDeploy={onDeploy} />
+          <JobBoard
+            campaign={campaign}
+            seed={seed}
+            onSeed={setSeed}
+            canDeploy={canDeploy}
+            onDeploy={(encounterId, nextSeed, mission) => onDeploy(encounterId, nextSeed, mission, view)}
+          />
         </Dialog>
       )}
 
       {panel === 'bay' && (
-        <Dialog kicker={mech.pattern} title="Mech bay" wide onClose={close}>
+                  <Dialog kicker={mech.pattern} title="Mech bay" wide docked={view === 'mechbay'} onClose={close}>
           <MechBay campaign={campaign} pregen={pregen} onChange={onChange} />
         </Dialog>
       )}

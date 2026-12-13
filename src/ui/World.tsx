@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { createBattlefield, type BattleUnitView } from '../world/battle';
 import { createBay } from '../world/bay';
-import { createCrawlerRun, type CrawlerMech, type CrawlerView } from '../world/crawler';
+import { createCrawlerRun, type CrawlerMech, type CrawlerView, type RoomState } from '../world/crawler';
 import { createTitle } from '../world/title';
 import type { WalkerVariant } from '../three/walkerModel';
 import { DEFAULT_QUALITY, type Quality } from '../world/quality';
@@ -23,6 +23,13 @@ interface Props {
   quality?: Quality;
   /** Crawler only: outside the hull, or standing in a room. */
   view?: CrawlerView;
+  /** Crawler only: what the run puts in the rooms. */
+  roomState?: RoomState;
+  /** Crawler only: a hatch was clicked, or the frame in the bay. */
+  onDoor?: (to: CrawlerView) => void;
+  onMech?: () => void;
+  /** Crawler only: the first frames ran slow. */
+  onSlow?: (fps: number) => void;
   /** Bay and crawler: the frame's pattern, its damage, and its mounted gear. */
   variant?: WalkerVariant;
   damaged?: boolean;
@@ -39,6 +46,10 @@ export function World({
   shot,
   quality = DEFAULT_QUALITY,
   view = 'exterior',
+  roomState,
+  onDoor,
+  onMech,
+  onSlow,
   variant,
   damaged,
   gear,
@@ -50,6 +61,7 @@ export function World({
     fire?: (a: string, b: string) => void;
     setView?: (v: CrawlerView) => void;
     setMech?: (m: CrawlerMech) => void;
+    setRoomState?: (s: RoomState) => void;
     resize?: () => void;
     dispose?: () => void;
   } | null>(null);
@@ -63,6 +75,14 @@ export function World({
   const fitRef = useRef<CrawlerMech>({ variant, damaged, gear });
   fitRef.current = { variant, damaged, gear };
   const gearKey = (gear ?? []).join('|');
+  // The room dress and the click handlers change between renders; keep the
+  // newest ones in refs so the scene is built once.
+  const doorRef = useRef(onDoor);
+  doorRef.current = onDoor;
+  const mechRef = useRef(onMech);
+  mechRef.current = onMech;
+  const slowRef = useRef(onSlow);
+  slowRef.current = onSlow;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -75,7 +95,11 @@ export function World({
       } else if (mode === 'bay') {
         handle = createBay(canvas, fitRef.current);
       } else if (mode === 'crawler') {
-        handle = createCrawlerRun(canvas, quality, fitRef.current);
+        handle = createCrawlerRun(canvas, quality, fitRef.current, {
+          onDoor: (to) => doorRef.current?.(to),
+          onMech: () => mechRef.current?.(),
+          onSlow: (fps) => slowRef.current?.(fps),
+        });
       } else {
         handle = createTitle(canvas);
       }
@@ -106,6 +130,14 @@ export function World({
     // one push per change, not per render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gearKey, variant, damaged]);
+
+  const roomsKey = roomState ? `${roomState.scrap}|${roomState.fed ? 1 : 0}|${roomState.pins}` : '';
+
+  useEffect(() => {
+    if (roomState) api.current?.setRoomState?.(roomState);
+    // one push per change, not per render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomsKey]);
 
   useEffect(() => {
     api.current?.sync?.(units ?? []);
