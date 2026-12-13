@@ -7,6 +7,7 @@ import { createCrawlerRun, type CrawlerMech, type CrawlerView, type RoomState } 
 import { createTitle } from '../world/title';
 import type { WalkerVariant } from '../three/walkerModel';
 import type { Conditions } from '../world/conditions';
+import type { Field } from '../engine/terrain';
 import { DEFAULT_QUALITY, type Quality } from '../world/quality';
 
 export type WorldMode = 'battle' | 'bay' | 'title' | 'crawler';
@@ -30,6 +31,8 @@ interface Props {
   conditions?: Conditions;
   /** Battle only: the frame's Floodlights are on. */
   lit?: boolean;
+  /** Battle only: the cover and bad ground the rules know about. */
+  field?: Field;
   /** Crawler only: a hatch was clicked, or the frame in the bay. */
   onDoor?: (to: CrawlerView) => void;
   onMech?: () => void;
@@ -54,6 +57,7 @@ export function World({
   roomState,
   conditions,
   lit = false,
+  field,
   onDoor,
   onMech,
   onSlow,
@@ -90,6 +94,9 @@ export function World({
   mechRef.current = onMech;
   const slowRef = useRef(onSlow);
   slowRef.current = onSlow;
+  // The field is fixed for the scene, so it only has to be right at build time.
+  const fieldRef = useRef(field);
+  fieldRef.current = field;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -98,7 +105,15 @@ export function World({
     let handle: typeof api.current = null;
     try {
       if (mode === 'battle') {
-        handle = createBattlefield(canvas, units ?? [], playerId ?? '', (id) => pickRef.current?.(id), conditions, lit);
+        handle = createBattlefield(
+          canvas,
+          units ?? [],
+          playerId ?? '',
+          (id) => pickRef.current?.(id),
+          conditions,
+          lit,
+          fieldRef.current,
+        );
       } else if (mode === 'bay') {
         handle = createBay(canvas, fitRef.current);
       } else if (mode === 'crawler') {

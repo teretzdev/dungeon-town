@@ -13,7 +13,8 @@ import {
   type FootAction,
   type SceneState,
 } from '../engine/scene';
-import { fireNow, moveNow, npcVolley, reboot, threatFor, vent, type Shot } from '../engine/realtime';
+import { fireNow, hazards, moveNow, npcVolley, reboot, threatFor, vent, type Shot } from '../engine/realtime';
+import { COVER_SAVE, coverAt, hazardAt } from '../engine/terrain';
 import { canFire, rearm, retarget, weaponCharge } from '../engine/pacing';
 import { record, serialise, startRecording, type FightRecording } from '../engine/recorder';
 import { PREGENS } from '../data/pregens';
@@ -132,6 +133,8 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
       const beforeMe = player(current);
       let next = vent(current, dt);
       next = reboot(next, dt);
+      // Bad ground bites on its own clock, for both sides.
+      next = hazards(next, dt);
 
       const afterMe = player(next);
       if (beforeMe.shutdown && !afterMe.shutdown) audio.reboot();
@@ -193,6 +196,12 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
   const mounted = [...me.systems, ...me.modules];
   const penalty = darkPenalty(sky, mounted, state.usedGear);
   const lampsOn = mounted.includes(LAMPS);
+  // What the ground gives: cover the crew kneels behind, cover the target has,
+  // and bad ground underfoot.
+  const myBand = state.foot ? state.foot.range : me.range;
+  const myCover = coverAt(state.field, myBand, 'union');
+  const theirCover = chosen ? coverAt(state.field, chosen.range, 'npc') : null;
+  const groundHazard = hazardAt(state.field, myBand);
 
   /** One attack: roll, Push and consequence all resolve before the next tick. */
   const fire = (weaponId: string) => {
@@ -323,6 +332,7 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
         target={target}
         onPick={setTarget}
         shot={reduced ? null : fx}
+        field={state.field}
       />
       <div className="stage-grade" aria-hidden="true" />
 
@@ -341,6 +351,17 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
           {isDark(sky) && (
             <span className={`hud-chip ${penalty ? 'alarm' : ''}`}>
               {penalty ? `${darkWord(sky).toUpperCase()} · −${penalty} TO HIT` : `${lampsOn ? 'FLOODLIGHTS' : 'SCANNER'} · FIELD LIT`}
+            </span>
+          )}
+          {myCover && (
+            <span className="hud-chip">{`COVER · −${COVER_SAVE[myCover.kind]} TO HIT`}</span>
+          )}
+          {theirCover && (
+            <span className="hud-chip hot">{`TARGET IN COVER · −${COVER_SAVE[theirCover.kind]}`}</span>
+          )}
+          {groundHazard && (
+            <span className="hud-chip alarm">
+              {groundHazard.kind === 'fire' ? 'BURNING GROUND' : 'UNSTABLE GROUND'}
             </span>
           )}
           {me.shutdown && (
@@ -611,6 +632,18 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
               Weapons recycle on their own and the opposition fires on a clock — nothing waits for a turn. Push arms a
               reroll at +2 Heat. You are in the {me.name}.
             </p>
+            {myCover && (
+              <p className="brief-hint">
+                The {myCover.kind} at {myBand} Range costs incoming shots {COVER_SAVE[myCover.kind]}. Move and it is
+                someone else&apos;s.
+              </p>
+            )}
+            {groundHazard && (
+              <p className="brief-hint">
+                {groundHazard.kind === 'fire' ? 'Fire' : 'Collapsing ground'} at {myBand} Range takes 2 SP from you
+                every few seconds. Move off it.
+              </p>
+            )}
             {isDark(sky) && (
               <p className="brief-hint">
                 {sky.weather === 'dust' ? 'Dust storm' : 'Night'}:{' '}

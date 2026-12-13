@@ -21,6 +21,7 @@ import {
 import { absorbWithShield, applyDamage, canReach, computeDamage, SHIELD_DOME, type DamageResult } from './combat';
 import type { Ability, Pregen } from '../data/pregens';
 import { GEAR } from '../data/catalogue';
+import { COVER_WORD, coverSave, type Field } from './terrain';
 
 export interface LogLine {
   id: number;
@@ -88,6 +89,8 @@ export interface SceneState {
   playerId: string;
   /** The job board offer this scene answers, if any. */
   missionId?: string;
+  /** Cover and bad ground laid out for this job. */
+  field?: Field;
   pilot: PilotState;
   /** The Pilot's Abilities, copied in so the scene can use them. */
   abilities: Ability[];
@@ -191,6 +194,8 @@ export interface SceneStart {
   objective?: Objective;
   /** Job pay, banked with the salvage when the scene is won. */
   bonus?: ScrapPile | null;
+  /** Cover and bad ground for the field, from the seed and the job. */
+  field?: Field;
   /** The job board offer this scene answers. */
   missionId?: string;
   /** Campaign injuries and advancement, carried into the Pilot's sheet. */
@@ -232,6 +237,7 @@ export function newScene(
     units: [mech, ...npcs],
     playerId: mech.id,
     missionId: start.missionId,
+    field: start.field,
     pilot,
     abilities: [...pregen.pilot.abilities],
     usedAbilities: [],
@@ -289,8 +295,11 @@ export function beginAttack(state: SceneState, targetId: string, weaponId: strin
 
   // A lined-up shot (gear or an Ability) cannot miss.
   const [rolled, nextSeed] = draw(state.seed);
-  // Night and dust cost the shot, unless the field is lit or scanned.
-  const adjusted = Math.max(1, Math.min(20, rolled - penalty));
+  // Night and dust cost the shot, unless the field is lit or scanned, and the
+  // cover a target is kneeling behind costs it too, unless the weapon goes over
+  // the top of it.
+  const cover = coverSave(weapon, state.field, target.range, 'npc');
+  const adjusted = Math.max(1, Math.min(20, rolled - penalty - (cover?.amount ?? 0)));
   const roll = me.autoHit ? 11 : adjusted;
   const band = rollBand(roll);
   const bandLabel =
@@ -307,8 +316,12 @@ export function beginAttack(state: SceneState, targetId: string, weaponId: strin
   if (weapon.heat) next = spendHeat(next, weapon.heat, `${weapon.name} runs hot`);
   if (weapon.ep) next = { ...next, units: next.units.map((u) => (u.id === next.playerId ? { ...u, ep: u.ep - (weapon.ep ?? 0) } : u)) };
 
-  const darkNote = penalty ? ` (${penalty} lost to the dark)` : '';
-  next = { ...next, log: push(next.log, 'roll', `${weapon.name} → d20: ${roll}${darkNote} — ${bandLabel}.`) };
+  const lost = [
+    penalty ? `${penalty} lost to the dark` : null,
+    cover?.amount ? `${cover.amount} lost to cover` : null,
+  ].filter(Boolean);
+  const lostNote = lost.length ? ` (${lost.join(', ')})` : '';
+  next = { ...next, log: push(next.log, 'roll', `${weapon.name} → d20: ${roll}${lostNote} — ${bandLabel}.`) };
   next = checkHeatTriggers(next);
   return next;
 }
@@ -1255,6 +1268,20 @@ export function npcActivation(state: SceneState): Volley {
       seed: retrySeed,
       units: next.units.map((u) => (u.id === me.id ? { ...u, evasion: false } : u)),
       log: push(next.log, 'system', `Evasion Protocols: the hit is rerolled — d20: ${retry}, the lower result stands.`),
+    };
+  }
+
+  // Cover the Union is kneeling behind eats points off the incoming shot.
+  const cover = coverSave(weapon, next.field, targetUnit.range, 'union');
+  if (cover && cover.amount > 0) {
+    roll = Math.max(1, roll - cover.amount);
+    next = {
+      ...next,
+      log: push(
+        next.log,
+        'system',
+        `Cover (${COVER_WORD[cover.cover.kind].toLowerCase()}): ${cover.amount} off the incoming shot.`,
+      ),
     };
   }
 

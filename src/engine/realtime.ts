@@ -7,9 +7,11 @@
 // still the pure engine's, so the rules and their tests are untouched.
 import { rollBand, type OutcomeBand } from './core';
 import { canReach, SHIELD_DOME } from './combat';
+import { HAZARD_EVERY, HAZARD_WORD, hazardAt, hazardDamage } from './terrain';
 import {
   acceptRoll,
   beginAttack,
+  checkVictory,
   moveBand,
   nextNpc,
   npcActivation,
@@ -94,6 +96,63 @@ export function reboot(state: SceneState, dt: number): SceneState {
   for (const u of woke) log = pushLine(log, 'system', `${u.name} reboots: the reactor comes back online.`);
 
   return { ...state, units, log };
+}
+
+/**
+ * Bad ground bites on a clock, the same clock the rest of the fight runs on:
+ * whoever stands in fire or on unstable ground loses SP when the timer comes
+ * round, and the timer resets. Cover decides where a shot goes; this decides
+ * where a frame can stand.
+ */
+export function hazards(state: SceneState, dt: number): SceneState {
+  if (state.phase !== 'scene' || state.status !== 'playing' || !state.field) return state;
+  let log = state.log;
+  let pilot = state.pilot;
+  // Any timer change is state worth keeping, even before a tick lands.
+  let touched = false;
+
+  const units = state.units.map((u) => {
+    if (u.destroyed || u.inoperable) return u;
+    const onFoot = u.id === state.playerId && state.foot;
+    const band = onFoot ? state.foot!.range : u.range;
+    const hazard = hazardAt(state.field, band);
+    if (!hazard) {
+      if (u.hazardFor === undefined) return u;
+      touched = true;
+      return { ...u, hazardFor: undefined };
+    }
+
+    const left = (u.hazardFor ?? HAZARD_EVERY) - dt;
+    if (left > 0) {
+      touched = true;
+      return { ...u, hazardFor: left };
+    }
+
+    touched = true;
+    const amount = hazardDamage(hazard);
+    if (onFoot) {
+      const hp = Math.max(0, pilot.hp - amount);
+      pilot = { ...pilot, hp };
+      log = pushLine(log, 'hit', `${HAZARD_WORD[hazard.kind]} burns the Pilot for ${amount} HP (${hp}/${pilot.maxHp}).`);
+      return { ...u, hazardFor: HAZARD_EVERY };
+    }
+
+    const sp = Math.max(0, u.sp - amount);
+    log = pushLine(
+      log,
+      'hit',
+      `${HAZARD_WORD[hazard.kind]} takes ${amount} SP from ${u.name} (${sp}/${u.maxSp}).`,
+    );
+    return { ...u, sp, destroyed: u.side === 'npc' && sp <= 0, hazardFor: HAZARD_EVERY };
+  });
+
+  if (!touched) return state;
+
+  // A chassis burned down to nothing is as lost as one shot to pieces.
+  const wrecked = units.map((u) =>
+    u.id === state.playerId && u.sp <= 0 ? { ...u, destroyed: true } : u,
+  );
+  return checkVictory({ ...state, units: wrecked, pilot, log });
 }
 
 /** A shot the opposition is about to take, announced a beat before it lands. */

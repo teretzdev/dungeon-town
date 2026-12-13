@@ -74,6 +74,8 @@ export interface Unit {
   nextBonus?: number;
   /** Seconds left as a Vulnerable target: damage against it doubles. */
   vulnerableFor?: number;
+  /** Seconds until the ground the unit stands on bites it again. */
+  hazardFor?: number;
   chassisAbility?: string;
   critTable: 'standard' | 'reinforced';
   shutdown: boolean;

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildWalker } from '../three/walkerModel';
 import { buildWasteland, glowTexture, makeRenderer } from './wasteland';
 import { isDark, type Conditions } from './conditions';
+import type { Field } from '../engine/terrain';
 
 export interface BattleUnitView {
   id: string;
@@ -97,6 +98,8 @@ export function createBattlefield(
   onPick: (id: string | null) => void,
   conditions?: Conditions,
   lit = false,
+  /** Cover and bad ground, drawn where the rules already put them. */
+  field?: Field,
 ): BattleHandle {
   const renderer = makeRenderer(canvas);
   const scene = new THREE.Scene();
@@ -157,6 +160,104 @@ export function createBattlefield(
     line.rotation.x = -Math.PI / 2;
     line.position.set(0, 0.03, z + 4);
     scene.add(line);
+  }
+
+  // Cover and bad ground: what a shot is lost to, standing on the ground.
+  if (field) {
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6b6055, roughness: 0.95, flatShading: true });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x5f584e, roughness: 0.95 });
+    const wreckMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.85, metalness: 0.2 });
+    const rustMat = new THREE.MeshStandardMaterial({ color: 0x8a4a2c, roughness: 0.9 });
+    const laneX = (i: number) => ((i * 9.7) % 30) - 15;
+    const dress = (g: THREE.Group) => {
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          m.castShadow = true;
+          m.receiveShadow = true;
+        }
+      });
+      scene.add(g);
+    };
+
+    field.covers.forEach((cover, i) => {
+      const near = cover.side === 'union';
+      const z = (BAND_Z[cover.band] ?? 0) + (near ? 4.0 : -2.0);
+      const x = laneX(i) + (near ? -4 : 4);
+      const g = new THREE.Group();
+
+      if (cover.kind === 'rock') {
+        const big = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8, 0), rockMat);
+        big.scale.set(1.3, 1.0, 1.2);
+        big.position.y = 1.1;
+        big.rotation.set(0.4, i * 1.7, 0.2);
+        const small = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), rockMat);
+        small.position.set(1.9, 0.55, 0.6);
+        g.add(big, small);
+      } else if (cover.kind === 'wall') {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 0.7), wallMat);
+        wall.position.y = 1.3;
+        wall.rotation.y = i % 2 ? 0.14 : -0.1;
+        const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.2, 0.9), wallMat);
+        buttress.position.set(2.0, 1.6, 0.45);
+        g.add(wall, buttress);
+      } else if (cover.kind === 'wreck') {
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.5, 2.6), wreckMat);
+        hull.position.y = 0.8;
+        hull.rotation.z = 0.07;
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 1.6), rustMat);
+        plate.position.set(-0.9, 1.75, 0.2);
+        plate.rotation.z = 0.55;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 2.4, 6), wreckMat);
+        leg.position.set(1.9, 1.2, -0.4);
+        leg.rotation.z = 0.5;
+        g.add(hull, plate, leg);
+      } else {
+        // a crest of packed earth: low, wide, and easy to kneel behind
+        const bank = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 1.15, 10, 1, false), rockMat);
+        bank.scale.set(1.5, 1, 0.7);
+        bank.position.y = 0.55;
+        g.add(bank);
+      }
+
+      g.position.set(x, 0, z);
+      dress(g);
+    });
+
+    field.hazards.forEach((hazard, i) => {
+      const z = (BAND_Z[hazard.band] ?? 0) + (i % 2 ? 3.4 : -2.4);
+      const x = laneX(i + 3) + (i % 2 ? 7 : -9);
+      const g = new THREE.Group();
+      if (hazard.kind === 'fire') {
+        const embers = new THREE.Mesh(
+          new THREE.CircleGeometry(2.7, 20),
+          new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.34, depthWrite: false }),
+        );
+        embers.rotation.x = -Math.PI / 2;
+        embers.position.y = 0.05;
+        const light = new THREE.PointLight(0xff8a3c, 9, 18, 2);
+        light.position.y = 1.6;
+        const scrub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.6, 0), wreckMat);
+        scrub.position.set(0.8, 0.4, -0.6);
+        g.add(embers, light, scrub);
+      } else {
+        const scar = new THREE.Mesh(
+          new THREE.CircleGeometry(3.0, 18),
+          new THREE.MeshBasicMaterial({ color: 0x121416, transparent: true, opacity: 0.55, depthWrite: false }),
+        );
+        scar.rotation.x = -Math.PI / 2;
+        scar.position.y = 0.045;
+        const rim = new THREE.Mesh(
+          new THREE.RingGeometry(2.9, 3.15, 28),
+          new THREE.MeshBasicMaterial({ color: 0x5fd2c6, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
+        );
+        rim.rotation.x = -Math.PI / 2;
+        rim.position.y = 0.05;
+        g.add(scar, rim);
+      }
+      g.position.set(x, 0, z);
+      scene.add(g);
+    });
   }
 
   // your Mech holds the near ground; the opposition spreads across its band

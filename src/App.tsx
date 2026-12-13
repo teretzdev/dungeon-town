@@ -16,6 +16,7 @@ import {
   type Campaign,
 } from './engine/campaign';
 import { newScene, type SceneState } from './engine/scene';
+import { buildField } from './engine/terrain';
 import { missionPay, standingOf, type Mission } from './engine/missions';
 import type { FightRecording } from './engine/recorder';
 import Crawler from './ui/Crawler';
@@ -78,6 +79,8 @@ export default function App() {
         pilotMaxHp: pilotMaxHp(campaign, pregen),
         pilotStressCap: pilotStressCap(campaign, pregen),
         bonusAp: campaign.bonusAp,
+        // Cover and bad ground, laid out from the job and its seed.
+        field: buildField(seed, encounter.id),
       }),
     );
     setResumed(false);
