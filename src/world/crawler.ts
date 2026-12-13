@@ -34,15 +34,41 @@ export interface CrawlerMech {
 }
 
 /** Each room is a fixed shot: where the eye stands, where it looks and the lens. */
-const ROOM_SHOTS: Record<RoomId, { stand: THREE.Vector3; back: number; lift: number; yaw: number; pitch: number; fov: number }> = {
+interface RoomShot {
+  stand: THREE.Vector3;
+  back: number;
+  lift: number;
+  yaw: number;
+  pitch: number;
+  fov: number;
+}
+
+/** A shot that looks straight at a point in the room, so the thing you came to
+ *  see sits in the middle of the frame and not under a corner of the HUD. */
+function aimed(stand: THREE.Vector3, aim: THREE.Vector3, back: number, fov: number): RoomShot {
+  const d = aim.clone().sub(stand);
+  // The camera looks down -Z at yaw 0, so +Z is at yaw π. Keep the result in
+  // the arc the drag handler allows.
+  let yaw = Math.atan2(-d.x, -d.z);
+  if (yaw < 0) yaw += Math.PI * 2;
+  return { stand, back, lift: 0, yaw, pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)), fov };
+}
+
+const ROOM_SHOTS: Record<RoomId, RoomShot> = {
   // a step back from the glazing and a little low, so the holomap table, the
   // crew and the room frame the view instead of the glass
   bridge: { stand: new THREE.Vector3(0.1, -0.32, -1.35), back: 0, lift: 0, yaw: Math.PI, pitch: -0.13, fov: 70 },
   // just inside the hatch, looking down the mess toward the counter
   cantina: { stand: new THREE.Vector3(0, 0, 0), back: 0.3, lift: 0, yaw: Math.PI, pitch: -0.1, fov: 68 },
-  // in the port aisle, facing across at your frame in the starboard stall: the
-  // bay door and the stripped scout behind it, the workbench to the right
-  mechbay: { stand: new THREE.Vector3(-1.45, 0.42, 1.0), back: 0.6, lift: 0, yaw: Math.PI + 0.92, pitch: -0.06, fov: 74 },
+  // Back in the aft corner of the bay, aimed at your frame in the starboard
+  // stall: the whole frame and the gear bolted to it sit in the middle of the
+  // shot, with the bay door behind and the stripped scout to the left.
+  mechbay: {
+    ...aimed(new THREE.Vector3(-2.2, 0.55, -1.2), new THREE.Vector3(1.95, 0.85, 4.55), 0.5, 68),
+    // A tall window keeps the HUD down the screen, so the frame lifts a little
+    // to stand in the strip that is left.
+    lift: -0.09,
+  },
 };
 
 /** A tall panel shows far less across a room than a wide one, so in a narrow
@@ -328,6 +354,11 @@ export function createCrawlerRun(
     (Object.keys(rooms) as RoomId[]).forEach((id) => {
       (rooms[id] as THREE.Group).visible = id === next;
     });
+    // The walking town is the whole hull at hub scale, so a copy of it stands
+    // in the middle of every room. The bay is sealed: hide it there, or its
+    // plating fills the shot behind your frame. The other rooms keep it, seen
+    // through their glass.
+    crawler.visible = next !== 'mechbay';
   };
 
   /** Mounted gear changed: put the new fit in the stall and on the walker. */

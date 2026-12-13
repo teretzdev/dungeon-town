@@ -600,7 +600,9 @@ button:disabled {
   justify-content: space-between;
   gap: 10px 18px;
   width: fit-content;
-  max-width: 640px;
+  /* Narrow enough to leave the middle of the room free for what you came to
+     see: your Mech stands in the centre of the shot. */
+  max-width: 520px;
   padding: 12px 16px;
   border: 1px solid rgba(58, 49, 41, 0.85);
   border-left: 2px solid var(--rust);
@@ -2625,6 +2627,34 @@ button.job:disabled {
   }
   .crawler-walk {
     align-self: stretch;
+  }
+  /* A tall, narrow window has little height to spare. The room note keeps its
+     heading and your fit, and drops the prose, so the frame in the bay behind
+     it stays in view. */
+  .crawler-room {
+    max-width: 100%;
+    padding: 8px 12px;
+    gap: 6px 12px;
+  }
+  .crawler-room .crawler-room-hint,
+  .crawler-room div > p:not(.crawler-room-fit) {
+    display: none;
+  }
+  .crawler-room .crawler-room-fit {
+    margin: 2px 0 0;
+    font-size: 0.58rem;
+  }
+  .crawler-room .ghost {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+  /* Pin the walk buttons to the bottom of the screen, just over the dock, so
+     the middle of a tall window stays clear for the room you stand in. */
+  .crawler-walk {
+    margin-top: auto;
+  }
+  .crawler-dock {
+    margin-top: 8px;
   }
   .walk-btn {
     flex: 1 1 0;
