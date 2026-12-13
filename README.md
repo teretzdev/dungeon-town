@@ -18,3 +18,7 @@ Rules:
 4. Do not start new work from an old copy.
 
 The legs are in `src/crawler.js`.
+
+A room costs one draw per material, not one per prop: each room is baked once
+at load (`src/merge.js`), and the hull, the deck town and the other two rooms
+are not drawn while you stand inside.

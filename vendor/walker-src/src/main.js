@@ -21,6 +21,7 @@ renderer.toneMappingExposure = 1.26;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 host.appendChild(renderer.domElement);
 
+
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xb5a184, 700, 3400);
 
@@ -167,6 +168,40 @@ const mechBay = buildMechBay(M, T);
 mechBay.group.position.copy(crawler.mechBayEye);
 crawler.root.add(mechBay.group);
 
+// A room is built prop by prop, which is how you place a room and not how you
+// draw one. A room is looked at from close up, so every prop is a draw the GPU
+// waits on: bake each room down to one mesh per material. Nothing inside a
+// room moves.
+
+mergeStatic(interior.group, { cellSize: 50 });
+mergeStatic(cantina.group, { cellSize: 50 });
+mergeStatic(mechBay.group, { cellSize: 50 });
+
+const ROOM_GROUPS = {
+  interior: interior.group,
+  cantina: cantina.group,
+  mechbay: mechBay.group,
+};
+
+// Only the room you stand in is drawn. The other two are a hundred metres away
+// behind walls, and their lamps go with them: a hidden light is not shaded by
+// any pixel. `also` keeps the room you are leaving in view for the flight out.
+function setRoomShowing(keep, also) {
+  for (const key in ROOM_GROUPS) {
+    ROOM_GROUPS[key].visible = key === keep || key === also;
+  }
+}
+
+// Stand in a room and the crawler around it is never in shot: its shell is seen
+// from the inside, where the faces cull, and the deck town is above and behind.
+// Both are then pure cost, and the town alone is hundreds of draw calls.
+function setOutsideShowing(on) {
+  crawler.hull[0].visible = on;
+  crawler.town.visible = on;
+}
+
+setRoomShowing('exterior');
+
 /* ------------------------------------------------------------------ */
 /* Camera controls                                                     */
 /* ------------------------------------------------------------------ */
@@ -290,7 +325,7 @@ function requestRender(n = 2) {
   if (!running) {
     running = true;
     prev = performance.now();
-    requestAnimationFrame(frame);
+    renderer.setAnimationLoop(frame);
   }
 }
 
@@ -430,8 +465,12 @@ function startTween(toPos, toQuat, dur = 1.15) {
 function onTweenEnd() {
   if (isRoom(mode)) {
     orbit.enabled = false;
+    setOutsideShowing(false);
+    setRoomShowing(mode);
   } else {
     orbit.enabled = true;
+    setOutsideShowing(true);
+    setRoomShowing(mode);
     orbit.update();
   }
 }
@@ -522,24 +561,30 @@ window.addEventListener('keydown', (e) => {
 const modeButtons = [...document.querySelectorAll('[data-mode]')];
 modeButtons.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
+const ROOM_NAME = { interior: 'command bay', cantina: 'cantina', mechbay: 'mech bay' };
+const ROOM_NEXT = {
+  interior: 'press 3 for the cantina',
+  cantina: 'press 4 for the mech bay',
+  mechbay: 'press 2 for the bridge',
+};
+
 function updateUI() {
   modeButtons.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   // no keyboard on a phone, so the key hint is dropped there
-  hint.textContent =
-    mode === 'interior'
-      ? `Drag to look around the command bay${touchFirst ? '' : ' · press 3 for the cantina'}`
-      : mode === 'cantina'
-        ? `Drag to look around the cantina${touchFirst ? '' : ' · press 4 for the mech bay'}`
-        : mode === 'mechbay'
-          ? `Drag to look around the mech bay${touchFirst ? '' : ' · press 2 for the bridge'}`
-          : mode === 'cutaway'
-            ? `Hull ghosted · drag to orbit${touchFirst ? '' : ' · press 2, 3 or 4 to step inside'}`
-            : touchFirst
-              ? 'Drag to orbit · pinch to zoom · tap a marker'
-              : 'Drag to orbit · scroll to zoom · click a marker or the bay switch';
+  const roomName = ROOM_NAME[mode];
+  hint.textContent = roomName
+    ? `Drag to look around the ${roomName}${touchFirst ? '' : ` · ${ROOM_NEXT[mode]}`}`
+    : mode === 'cutaway'
+      ? `Hull ghosted · drag to orbit${touchFirst ? '' : ' · press 2, 3 or 4 to step inside'}`
+      : touchFirst
+        ? 'Drag to orbit · pinch to zoom · tap a marker'
+        : 'Drag to orbit · scroll to zoom · click a marker or the bay switch';
 }
 
 function setMode(next) {
+  // keep the crawler in frame for the flight, then drop it once you are inside
+  setOutsideShowing(true);
+  setRoomShowing(next, mode);
   if (isRoom(next)) {
     if (!isRoom(mode)) savedOrbit.copy(camera.position);
     setFaded(false);
@@ -836,9 +881,8 @@ function frame(now) {
   const moving = !isRoom(mode);
 
   // the cranes read fine at about thirty frames a second, and the scene is
-  // heavy, so skip the odd frame instead of drawing every one
+  // heavy, so skip the odd frame instead of drawing every one.
   if (moving && !tween && now - lastDraw < 32) {
-    requestAnimationFrame(frame);
     return;
   }
   lastDraw = now;
@@ -908,11 +952,11 @@ function frame(now) {
 
   warm = Math.max(0, warm - 1);
   // keep drawing while the lens is still easing to its new value, so a resize
-  // while standing in a room does not freeze the fov half way
-  if (warm > 0 || tween || moving || Math.abs(camera.fov - targetFov) > 0.05) {
-    requestAnimationFrame(frame);
-  } else {
+  // while standing in a room does not freeze the fov half way.
+  const keep = warm > 0 || tween || moving || Math.abs(camera.fov - targetFov) > 0.05;
+  if (!keep) {
     running = false;
+    renderer.setAnimationLoop(null);
   }
 }
 
