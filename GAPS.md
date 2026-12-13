@@ -16,7 +16,8 @@ Status: **done** items were closed in the rules pass; the rest are open.
 ### Mech
 - **done — Modules and Systems act in a scene.** Repair, shield, scan, hack, targeter, chaff, evasion, flare, damage boost, Stress relief and self-destruct are wired.
 - **done — Weapon traits matter.** Guided, Area Effect, Overheat, Jamming, Unwieldy, Targeter, Deadly, Anti-Organic, Vulnerable, Snipe, auto-hit, chaff and evasion all change a shot.
-- **P1 — No cover, line of sight, terrain, darkness, weather or hazards.** Floodlights and Scanner still have little to act on.
+- **done — Night, dust and the lamps.** The week sets the light: night and dust storms cost 2 on every shot; mounted Floodlights, or a Scanner read, give it back. The hub, the rooms and the field all use the same sky.
+- **P1 — No cover, line of sight, terrain or hazards.**
 - **P1 — No action economy.** Standard / Short / Free / Reaction actions are replaced by real-time cooldowns.
 - **P1 — Initiative table unused.** The Union always gets the opener.
 - **P1 — Reactor table picks the first Module/System**, not the Mediator's choice or a random one. Destroyed gear cannot be repaired.

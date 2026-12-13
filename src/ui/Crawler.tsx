@@ -6,6 +6,7 @@ import type { Mission } from '../engine/missions';
 import { parseRecording, type FightRecording } from '../engine/recorder';
 import { QUALITY, QUALITY_ORDER, loadQuality, saveQuality, savedQuality, type Quality } from '../world/quality';
 import type { CrawlerView, RoomState } from '../world/crawler';
+import { conditionLabel, conditionsFor } from '../world/conditions';
 import { Gauge } from './Instruments';
 import { World } from './World';
 import { walkerVariantFor } from './Walker';
@@ -129,6 +130,8 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
     pins: Object.keys(campaign.standing).length,
   };
   const lastLog = campaign.log[campaign.log.length - 1]?.text ?? null;
+  // The week brings its own light and weather, outside and in the field.
+  const conditions = conditionsFor(campaign.week);
   // What the run has bolted on, in mount order: the bay shows this fit.
   const fit = [...campaign.systems, ...campaign.modules];
   const mounted = fit.length;
@@ -183,6 +186,8 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
         quality={quality}
         view={view}
         roomState={roomState}
+        conditions={conditions}
+        lit={fit.includes('Floodlights')}
         onDoor={setView}
         onMech={() => setPanel('bay')}
         onSlow={handleSlow}
@@ -191,6 +196,7 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
         gear={fit}
       />
       <div className="crawler-grade" aria-hidden="true" />
+      {conditions.weather === 'dust' && <div className="crawler-weather" aria-hidden="true" />}
 
       <header className="crawler-hud">
         <div>
@@ -244,6 +250,7 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
             <b>{bankTotal(campaign.scrap)}</b> scrap
           </span>
           <span>{campaign.upkeepPaid ? 'Upkeep paid' : 'Upkeep due'}</span>
+          <span>{conditionLabel(conditions)}</span>
           <span>{campaign.board.length} jobs</span>
           <span>{mounted} mounted</span>
           <span>{canDeploy ? 'Ready to deploy' : campaign.pilotHp <= 0 ? 'Pilot in Medbay' : 'Chassis wrecked'}</span>

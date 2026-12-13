@@ -6,6 +6,7 @@ import { createBay } from '../world/bay';
 import { createCrawlerRun, type CrawlerMech, type CrawlerView, type RoomState } from '../world/crawler';
 import { createTitle } from '../world/title';
 import type { WalkerVariant } from '../three/walkerModel';
+import type { Conditions } from '../world/conditions';
 import { DEFAULT_QUALITY, type Quality } from '../world/quality';
 
 export type WorldMode = 'battle' | 'bay' | 'title' | 'crawler';
@@ -25,6 +26,10 @@ interface Props {
   view?: CrawlerView;
   /** Crawler only: what the run puts in the rooms. */
   roomState?: RoomState;
+  /** Battle and crawler: the light and the weather of the week. */
+  conditions?: Conditions;
+  /** Battle only: the frame's Floodlights are on. */
+  lit?: boolean;
   /** Crawler only: a hatch was clicked, or the frame in the bay. */
   onDoor?: (to: CrawlerView) => void;
   onMech?: () => void;
@@ -47,6 +52,8 @@ export function World({
   quality = DEFAULT_QUALITY,
   view = 'exterior',
   roomState,
+  conditions,
+  lit = false,
   onDoor,
   onMech,
   onSlow,
@@ -91,15 +98,21 @@ export function World({
     let handle: typeof api.current = null;
     try {
       if (mode === 'battle') {
-        handle = createBattlefield(canvas, units ?? [], playerId ?? '', (id) => pickRef.current?.(id));
+        handle = createBattlefield(canvas, units ?? [], playerId ?? '', (id) => pickRef.current?.(id), conditions, lit);
       } else if (mode === 'bay') {
         handle = createBay(canvas, fitRef.current);
       } else if (mode === 'crawler') {
-        handle = createCrawlerRun(canvas, quality, fitRef.current, {
-          onDoor: (to) => doorRef.current?.(to),
-          onMech: () => mechRef.current?.(),
-          onSlow: (fps) => slowRef.current?.(fps),
-        });
+        handle = createCrawlerRun(
+          canvas,
+          quality,
+          fitRef.current,
+          {
+            onDoor: (to) => doorRef.current?.(to),
+            onMech: () => mechRef.current?.(),
+            onSlow: (fps) => slowRef.current?.(fps),
+          },
+          conditions,
+        );
       } else {
         handle = createTitle(canvas);
       }

@@ -140,6 +140,8 @@ export function fireNow(
   targetId: string,
   weaponId: string,
   push: boolean,
+  /** Points lost to night or dust, from the sky the fight is played in. */
+  penalty = 0,
 ): { state: SceneState; shot: Shot | null } {
   if (state.phase !== 'scene' || state.status !== 'playing') return { state, shot: null };
   const me = player(state);
@@ -154,7 +156,7 @@ export function fireNow(
 
   // The turn flags are what gate the rules atoms; clear them for this action.
   let next: SceneState = { ...state, turn: 'union', acted: false, moved: false, pushed: false, pending: null };
-  next = beginAttack(next, targetId, weaponId);
+  next = beginAttack(next, targetId, weaponId, penalty);
   if (!next.pending) return { state: next, shot: null };
 
   if (push) next = pushRoll(next);

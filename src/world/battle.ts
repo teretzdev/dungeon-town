@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { buildWalker } from '../three/walkerModel';
 import { buildWasteland, glowTexture, makeRenderer } from './wasteland';
+import { isDark, type Conditions } from './conditions';
 
 export interface BattleUnitView {
   id: string;
@@ -94,12 +95,23 @@ export function createBattlefield(
   units: BattleUnitView[],
   playerId: string,
   onPick: (id: string | null) => void,
+  conditions?: Conditions,
+  lit = false,
 ): BattleHandle {
   const renderer = makeRenderer(canvas);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 900);
-  const world = buildWasteland(renderer, scene, { size: 240, dust: 900 });
+  const world = buildWasteland(renderer, scene, { size: 240, dust: 900, conditions });
   const glow = glowTexture();
+
+  // Floodlights on the frame: a cone down the range bands, so a night fight is
+  // played in the light the crew brought with them.
+  if (lit && conditions && isDark(conditions)) {
+    const flood = new THREE.SpotLight(0xffe2b4, 3.6, 0, 0.62, 0.5, 0);
+    flood.position.set(0, 7.5, 7);
+    flood.target.position.set(0, 0, -34);
+    scene.add(flood, flood.target);
+  }
 
   const rigs = new Map<string, UnitRig>();
   const proxies: THREE.Mesh[] = [];

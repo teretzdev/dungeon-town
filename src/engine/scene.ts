@@ -252,7 +252,7 @@ export function newScene(
 }
 
 /** Declares an attack. The die is rolled now; Push must be decided before the outcome resolves. */
-export function beginAttack(state: SceneState, targetId: string, weaponId: string): SceneState {
+export function beginAttack(state: SceneState, targetId: string, weaponId: string, penalty = 0): SceneState {
   if (state.pending || state.status !== 'playing' || state.turn !== 'union') return state;
   const me = player(state);
   const weapon = me.weapons.find((w) => w.id === weaponId);
@@ -289,7 +289,9 @@ export function beginAttack(state: SceneState, targetId: string, weaponId: strin
 
   // A lined-up shot (gear or an Ability) cannot miss.
   const [rolled, nextSeed] = draw(state.seed);
-  const roll = me.autoHit ? 11 : rolled;
+  // Night and dust cost the shot, unless the field is lit or scanned.
+  const adjusted = Math.max(1, Math.min(20, rolled - penalty));
+  const roll = me.autoHit ? 11 : adjusted;
   const band = rollBand(roll);
   const bandLabel =
     band === 'nailed' ? 'Nailed It' : band === 'success' ? 'Success' : band === 'tough' ? 'Tough Choice' : band === 'failure' ? 'Failure' : 'Cascade Failure';
@@ -305,7 +307,8 @@ export function beginAttack(state: SceneState, targetId: string, weaponId: strin
   if (weapon.heat) next = spendHeat(next, weapon.heat, `${weapon.name} runs hot`);
   if (weapon.ep) next = { ...next, units: next.units.map((u) => (u.id === next.playerId ? { ...u, ep: u.ep - (weapon.ep ?? 0) } : u)) };
 
-  next = { ...next, log: push(next.log, 'roll', `${weapon.name} → d20: ${roll} — ${bandLabel}.`) };
+  const darkNote = penalty ? ` (${penalty} lost to the dark)` : '';
+  next = { ...next, log: push(next.log, 'roll', `${weapon.name} → d20: ${roll}${darkNote} — ${bandLabel}.`) };
   next = checkHeatTriggers(next);
   return next;
 }

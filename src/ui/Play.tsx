@@ -18,6 +18,7 @@ import { canFire, rearm, retarget, weaponCharge } from '../engine/pacing';
 import { record, serialise, startRecording, type FightRecording } from '../engine/recorder';
 import { PREGENS } from '../data/pregens';
 import { GEAR } from '../data/catalogue';
+import { conditionsFor, darkPenalty, darkWord, isDark, LAMPS, type Conditions } from '../world/conditions';
 import { BAND_LABEL, Gauge } from './Instruments';
 import { World } from './World';
 import Sheets from './Sheets';
@@ -32,6 +33,8 @@ interface Props {
   resume?: boolean;
   /** Run the scene on the bridge holomap, with the room behind the HUD. */
   inset?: boolean;
+  /** The light and the weather this job is played in. */
+  conditions?: Conditions;
 }
 
 /** Simulation step, and how often the opposition gets to act. */
@@ -59,7 +62,8 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-export default function Play({ state, setState, onReturn, resume = false, inset = false }: Props) {
+export default function Play({ state, setState, onReturn, resume = false, inset = false, conditions }: Props) {
+  const sky = conditions ?? conditionsFor(1);
   const [target, setTarget] = useState<string | null>(null);
   const [pushArmed, setPushArmed] = useState(false);
   const [sheetsOpen, setSheetsOpen] = useState(false);
@@ -185,6 +189,10 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
   const now = performance.now();
   const locked = !!state.pilot.frozenFor || !!state.pilot.flightFor;
   const gearActions = [...me.systems, ...me.modules].filter((name) => GEAR[name]?.action);
+  // Night and dust cost the shot; the Floodlights or a Scanner give it back.
+  const mounted = [...me.systems, ...me.modules];
+  const penalty = darkPenalty(sky, mounted, state.usedGear);
+  const lampsOn = mounted.includes(LAMPS);
 
   /** One attack: roll, Push and consequence all resolve before the next tick. */
   const fire = (weaponId: string) => {
@@ -196,7 +204,7 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
     if (!liveNow || locked || !weapon || !targetUnit) return;
     if (!canFire(weapon, meNow, targetUnit, cool.current[weaponId], firedAt)) return;
 
-    const result = fireNow(current, targetUnit.id, weaponId, pushArmed);
+    const result = fireNow(current, targetUnit.id, weaponId, pushArmed, penalty);
     live.current = result.state;
     setState(() => result.state);
     if (!result.shot) return;
@@ -330,6 +338,11 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
           <span className={`hud-chip ${chosen ? 'hot' : ''}`}>
             {chosen ? `TARGET · ${chosen.name}` : 'NO TARGET'}
           </span>
+          {isDark(sky) && (
+            <span className={`hud-chip ${penalty ? 'alarm' : ''}`}>
+              {penalty ? `${darkWord(sky).toUpperCase()} · −${penalty} TO HIT` : `${lampsOn ? 'FLOODLIGHTS' : 'SCANNER'} · FIELD LIT`}
+            </span>
+          )}
           {me.shutdown && (
             <span className="hud-chip alarm">
               REACTOR DOWN{me.rebootFor ? ` · ${me.rebootFor.toFixed(1)}s` : ''}
@@ -598,6 +611,14 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
               Weapons recycle on their own and the opposition fires on a clock — nothing waits for a turn. Push arms a
               reroll at +2 Heat. You are in the {me.name}.
             </p>
+            {isDark(sky) && (
+              <p className="brief-hint">
+                {sky.weather === 'dust' ? 'Dust storm' : 'Night'}:{' '}
+                {penalty
+                  ? `every shot loses ${penalty} unless the field is lit. Floodlights light it; a Scanner reads through it.`
+                  : 'the field is lit, so no shot is lost to the dark.'}
+              </p>
+            )}
             <div className="modal-actions">
               <button className="primary" onClick={rollOut}>
                 Roll out

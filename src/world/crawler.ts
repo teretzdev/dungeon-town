@@ -11,6 +11,7 @@ import { buildMechBay } from './legacy/mechbay.js';
 import { createMaterials } from './legacy/textures.js';
 import { buildWalker, type WalkerVariant } from '../three/walkerModel';
 import { buildWasteland, makeRenderer } from './wasteland';
+import { conditionsFor, type Conditions } from './conditions';
 import { DEFAULT_QUALITY, QUALITY, type Quality } from './quality';
 
 /** Where the hub camera stands: outside the hull, or in one of its rooms. */
@@ -190,6 +191,7 @@ export function createCrawlerRun(
   quality: Quality = DEFAULT_QUALITY,
   mechFit: CrawlerMech = {},
   hooks: CrawlerHooks = {},
+  conditions: Conditions = conditionsFor(1),
 ): CrawlerRunHandle {
   // How much of the walking town to build. "Ultra-low" keeps the hull and the
   // legs and drops the deck settlement, which is the slow part to build.
@@ -206,7 +208,7 @@ export function createCrawlerRun(
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 900);
-  const world = buildWasteland(renderer, scene, { size: 320, dust: spec.dust, shadows: false });
+  const world = buildWasteland(renderer, scene, { size: 320, dust: spec.dust, shadows: false, conditions });
 
   // The imported crawler's own paint: plate seams, rivets, rust runs, painted
   // bay signs and the bow decal. The wasteland has already painted that set, so
@@ -232,6 +234,30 @@ export function createCrawlerRun(
   crawler.scale.setScalar(CRAWLER_SCALE);
   crawler.rotation.y = Math.PI / 2;
   scene.add(crawler);
+
+  // At night the hull lights its own way: floods on the bow and both flanks,
+  // aimed at the ground ahead, and a work lamp on the frame walking alongside.
+  if (conditions.time === 'night') {
+    for (const [x, z, tx, tz] of [
+      [0, 10.6, 0, 40],
+      [0, -10.6, 0, -40],
+      [5.9, 0, 34, 0],
+      [-5.9, 0, -34, 0],
+    ]) {
+      const flood = new THREE.SpotLight(0xffe2b4, 4.2, 0, 0.52, 0.55, 0);
+      flood.position.set(x, 19.6, z);
+      flood.target.position.set(tx, 0, tz);
+      crawler.add(flood, flood.target);
+    }
+    // A warm lamp over the deck, so the hull and the town on it are not a
+    // silhouette at night.
+    const deckLamp = new THREE.PointLight(0xffc48a, 1.15, 0, 0);
+    deckLamp.position.set(0, 24, 2);
+    crawler.add(deckLamp);
+    const walkLamp = new THREE.PointLight(0xffd9a8, 1.8, 0, 0);
+    walkLamp.position.set(14, 7, -6);
+    scene.add(walkLamp);
+  }
 
   // The frame the run fields. Gear mounted in the bay shows on it here too:
   // the same walker model, with a fitting for every System and Module.

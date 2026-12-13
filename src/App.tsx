@@ -25,6 +25,7 @@ import Replay from './ui/Replay';
 import { World } from './ui/World';
 import { walkerVariantFor } from './ui/Walker';
 import type { CrawlerView } from './world/crawler';
+import { conditionsFor } from './world/conditions';
 import { loadQuality } from './world/quality';
 
 export default function App() {
@@ -106,6 +107,9 @@ export default function App() {
   };
 
   const home = campaign ? pregenById(campaign.pilotId) : null;
+  // The week's light and weather, outside and in the field.
+  const conditions = conditionsFor(campaign?.week ?? 1);
+  const lit = !!campaign && [...campaign.systems, ...campaign.modules].includes('Floodlights');
   // From the bridge, the job runs on the holomap you are standing at.
   const onBridge = !!scene && fightFrom === 'bridge';
 
@@ -135,12 +139,14 @@ export default function App() {
             className="crawler-bg"
             quality={loadQuality()}
             view="bridge"
+            conditions={conditions}
             variant={home ? walkerVariantFor(home.mech.name) : undefined}
             damaged={campaign && home ? campaign.sp < home.mech.maxSp : false}
             gear={campaign ? [...campaign.systems, ...campaign.modules] : []}
           />
           <Play
             inset
+            conditions={conditions}
             state={scene}
             setState={(updater) => setScene((prev) => (prev ? updater(prev) : prev))}
             onReturn={returnToCrawler}
@@ -150,6 +156,7 @@ export default function App() {
       ) : scene ? (
         <Play
           state={scene}
+          conditions={conditions}
           setState={(updater) => setScene((prev) => (prev ? updater(prev) : prev))}
           onReturn={returnToCrawler}
           resume={resumed}

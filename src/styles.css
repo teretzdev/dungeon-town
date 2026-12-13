@@ -480,9 +480,30 @@ button:disabled {
     linear-gradient(180deg, rgba(10, 8, 6, 0.62), rgba(10, 8, 6, 0.12) 28%, rgba(10, 8, 6, 0.12) 60%, rgba(10, 8, 6, 0.86)),
     radial-gradient(100% 70% at 50% 42%, transparent 42%, rgba(10, 8, 6, 0.5));
 }
-.crawler > *:not(.crawler-bg):not(.crawler-grade):not(.dialog-backdrop) {
+.crawler > *:not(.crawler-bg):not(.crawler-grade):not(.crawler-weather):not(.dialog-backdrop) {
   position: relative;
   z-index: 1;
+}
+/* A dust storm over the hub: a veil that drifts across the whole screen. */
+.crawler-weather {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.6;
+  background:
+    radial-gradient(120% 90% at 50% 62%, rgba(198, 160, 110, 0.16), rgba(120, 92, 58, 0.44)),
+    repeating-linear-gradient(100deg, rgba(216, 184, 140, 0.12) 0 2px, rgba(0, 0, 0, 0) 2px 9px);
+  background-size: 100% 100%, 220% 100%;
+  animation: dust-drift 9s linear infinite;
+}
+@keyframes dust-drift {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 0 0, -220% 0;
+  }
 }
 .crawler-hud {
   display: flex;

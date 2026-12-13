@@ -3,6 +3,7 @@
 // it rather than a still.
 import * as THREE from 'three';
 import { createTextures } from './legacy/textures.js';
+import type { Conditions } from './conditions';
 
 export interface Wasteland {
   textures: any;
@@ -96,11 +97,13 @@ interface WastelandOptions {
   /** Keeps the light rig cheap when the view is a small panel. */
   shadows?: boolean;
   dust?: number;
+  /** The light and the weather the scene stands in. */
+  conditions?: Conditions;
 }
 
 /** Sky, sun, ground, horizon rock and dust: the set every scene stands on. */
 export function buildWasteland(renderer: THREE.WebGLRenderer, scene: THREE.Scene, opts: WastelandOptions = {}): Wasteland {
-  const { size = 320, shadows = true, dust = 700 } = opts;
+  const { size = 320, shadows = true, dust = 700, conditions } = opts;
 
   const sky = skyTexture();
   scene.background = sky;
@@ -134,7 +137,8 @@ export function buildWasteland(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   bounce.position.set(-size * 0.1, 12, size * 0.2);
   scene.add(bounce);
 
-  scene.add(new THREE.HemisphereLight(0xa9bcc8, 0x6b5a44, 0.95));
+  const hemi = new THREE.HemisphereLight(0xa9bcc8, 0x6b5a44, 0.95);
+  scene.add(hemi);
 
   // the sun itself, low on the horizon and flaring
   const sunSprite = new THREE.Sprite(
@@ -197,19 +201,41 @@ export function buildWasteland(renderer: THREE.WebGLRenderer, scene: THREE.Scene
   }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const dustPoints = new THREE.Points(
-    dustGeo,
-    new THREE.PointsMaterial({
-      map: dustTexture(),
-      size: size * 0.012,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-      blending: THREE.NormalBlending,
-      color: 0xe6d3b0,
-    }),
-  );
+  const dustMat = new THREE.PointsMaterial({
+    map: dustTexture(),
+    size: size * 0.012,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    color: 0xe6d3b0,
+  });
+  const dustPoints = new THREE.Points(dustGeo, dustMat);
   scene.add(dustPoints);
+
+  /* ---------------- the sky the week brings ---------------- */
+  // Night takes the sun away and leaves the hull lamps to do the work; dust
+  // closes the horizon down to a few hundred metres. Both are set here, so the
+  // hub and the field always agree about the light.
+  if (conditions?.time === 'night') {
+    scene.background = new THREE.Color(0x0a1119);
+    scene.environment = null;
+    scene.fog = new THREE.Fog(0x0a1016, size * 0.18, size * 1.05);
+    sun.intensity = 0.3;
+    rim.intensity = 0.45;
+    bounce.intensity = 0.1;
+    sunSprite.visible = false;
+    dustMat.opacity = 0.18;
+    dustMat.color.setHex(0x8f9aa8);
+  }
+  if (conditions?.weather === 'dust') {
+    scene.fog = new THREE.Fog(conditions.time === 'night' ? 0x2a2118 : 0xb08a5e, size * 0.06, size * 0.42);
+    sun.intensity = Math.min(sun.intensity, 1.3);
+    hemi.intensity = Math.min(hemi.intensity, 0.7);
+    dustMat.opacity = 0.92;
+    dustMat.size = size * 0.022;
+    dustMat.color.setHex(conditions.time === 'night' ? 0x6b5a44 : 0xd9bd93);
+  }
 
   // One ground-texture repeat covers 12 m of terrain (plane 3*size, repeat size/4).
   const metresPerRepeat = 12;
