@@ -93,21 +93,6 @@
     max-width: 34ch; line-height: 1.7;
   }
 
-  /* Only shown when a headset is detected, and only in a room: the outside
-     has no floor to stand on. */
-  .vr {
-    position: fixed; right: 34px; bottom: 32px; z-index: 6;
-    font-family: "Barlow Condensed", sans-serif; font-size: 12px;
-    letter-spacing: 0.2em; text-transform: uppercase;
-    color: #14171a; background: var(--accent); border: 0; border-radius: 2px;
-    padding: 11px 17px; cursor: pointer;
-  }
-  .vr[hidden] { display: none; }
-  .vr:disabled { background: rgba(224,122,44,0.22); color: var(--ink); cursor: default; }
-  .vr:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
-  /* a room cannot be swapped under a viewer who is wearing the headset */
-  body.in-vr .modes { opacity: 0.35; pointer-events: none; }
-
   #hotspots { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
   /* A marker is a zero-size anchor sitting on the projected bay: the dot is
      pinned to it, the tag is placed beside it by the layout pass, and a leader
@@ -169,8 +154,6 @@
 
   @media (max-width: 720px) {
     .hud { left: 20px; top: 20px; }
-    /* no phone runs a headset session, and the bar owns this corner */
-    .vr { display: none; }
     .spec { display: none; }
     .hint { left: 20px; right: 20px; bottom: 72px; max-width: none; }
     /* one row on a phone: wrapped, the bar climbed over the hint and the card */
@@ -230,8 +213,6 @@
   </div>
 
   <div class="hint" id="hint">Drag to orbit · scroll to zoom · click a marker</div>
-
-  <button id="vr" class="vr" type="button" hidden>Enter VR</button>
 
   <div id="hotspots"></div>
 
