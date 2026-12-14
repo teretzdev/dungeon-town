@@ -8,6 +8,8 @@ import {
   blacklightTexture,
   circusTexture,
   harlequinTexture,
+  clownFaceTexture,
+  spookyTexture,
 } from "./textures.js";
 
 export function makeMaterials() {
@@ -149,6 +151,28 @@ export function makeMaterials() {
     // neon tube colours for the big top door, the tunnel rings and the bridge
     neonPink: new THREE.MeshBasicMaterial({ color: 0xff2fb4 }),
     neonCyan: new THREE.MeshBasicMaterial({ color: 0x2ee6ff }),
+    // spooky blacklight boards: a blacklit clown face, and bone on black
+    uvFace: new THREE.MeshBasicMaterial({ map: clownFaceTexture(21), side: THREE.DoubleSide }),
+    uvSpook: new THREE.MeshBasicMaterial({ map: spookyTexture(23), side: THREE.DoubleSide }),
+    // UV paint bought by the tin: the clowns, the drips and the brows
+    uvPink: new THREE.MeshBasicMaterial({ color: 0xff3ec8 }),
+    uvCyan: new THREE.MeshBasicMaterial({ color: 0x3ef2ff }),
+    uvLime: new THREE.MeshBasicMaterial({ color: 0xa6ff3d }),
+    uvViolet: new THREE.MeshBasicMaterial({ color: 0x9b5bff }),
+    uvOrange: new THREE.MeshBasicMaterial({ color: 0xff9a2e }),
+    uvBone: new THREE.MeshBasicMaterial({ color: 0xf3eaff }),
+    // the suit of a clown: near black, so only the paint on it glows
+    uvDark: new THREE.MeshBasicMaterial({ color: 0x241039 }),
+    // the violet tube in a blacklight hood, and the haze under it
+    uvLamp: new THREE.MeshBasicMaterial({ color: 0xc79bff }),
+    uvGlow: new THREE.MeshBasicMaterial({
+      color: 0x8a3cff,
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
     // tarps, banners and loose cloth
     cloth: new THREE.MeshStandardMaterial({
       color: 0x8a7d64,

@@ -456,6 +456,236 @@ export function harlequinTexture(seed = 17) {
   return finish(canvas, 1);
 }
 
+/**
+ * A blacklit clown face, painted in UV colours on black board: bone plate,
+ * hollow sockets with a pin of cyan light, angry brows, paint running down the
+ * cheeks and a wide grin with fangs. Unlit, so it burns in the shade the way
+ * blacklight paint does.
+ */
+export function clownFaceTexture(seed = 21) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const neon = ["#ff2fb4", "#22e6ff", "#9dff3d", "#ffb02e", "#b46bff"];
+  const cx = S / 2;
+  const cy = S * 0.53;
+
+  // deep UV ground, with a haze of paint round the face
+  g.fillStyle = "#120720";
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 34; i++) {
+    g.fillStyle = neon[Math.floor(rnd() * neon.length)];
+    g.globalAlpha = 0.05 + rnd() * 0.07;
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 30 + rnd() * 110, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  // the bone plate of the face, wider at the jaw than a real head
+  g.fillStyle = "#efe6ff";
+  g.beginPath();
+  g.ellipse(cx, cy, 166, 206, 0, 0, Math.PI * 2);
+  g.fill();
+  // a shadow of violet under the brow and round the jaw
+  const shade = g.createRadialGradient(cx, cy - 30, 40, cx, cy, 210);
+  shade.addColorStop(0, "rgba(180, 107, 255, 0)");
+  shade.addColorStop(0.72, "rgba(150, 80, 230, 0.18)");
+  shade.addColorStop(1, "rgba(60, 20, 120, 0.5)");
+  g.fillStyle = shade;
+  g.beginPath();
+  g.ellipse(cx, cy, 166, 206, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // hair: two ragged sprays of paint either side of the head
+  for (let i = 0; i < 22; i++) {
+    const sd = i % 2 ? 1 : -1;
+    const a = -0.9 + rnd() * 1.8;
+    const rad = 150 + rnd() * 30;
+    g.strokeStyle = neon[Math.floor(rnd() * neon.length)];
+    g.lineWidth = 5 + rnd() * 8;
+    g.beginPath();
+    g.moveTo(cx + sd * rad * 0.9, cy + Math.sin(a) * 40);
+    g.lineTo(cx + sd * (rad + 40 + rnd() * 40), cy - 60 + rnd() * 140);
+    g.stroke();
+  }
+
+  // hollow sockets: black, ringed in pink, with a small cyan light inside
+  for (const sd of [-1, 1]) {
+    const ex = cx + sd * 66;
+    const ey = cy - 34;
+    g.fillStyle = "#0b0313";
+    g.beginPath();
+    g.ellipse(ex, ey, 48, 56, sd * 0.12, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#ff2fb4";
+    g.lineWidth = 6;
+    g.stroke();
+    const glow = g.createRadialGradient(ex + sd * 4, ey + 6, 1, ex + sd * 4, ey + 6, 22);
+    glow.addColorStop(0, "#b9fbff");
+    glow.addColorStop(0.45, "#22e6ff");
+    glow.addColorStop(1, "rgba(34, 230, 255, 0)");
+    g.fillStyle = glow;
+    g.beginPath();
+    g.arc(ex + sd * 4, ey + 6, 22, 0, Math.PI * 2);
+    g.fill();
+    // the brow, dragged down and in
+    g.strokeStyle = "#9dff3d";
+    g.lineWidth = 13;
+    g.beginPath();
+    g.moveTo(ex + sd * 54, ey - 76);
+    g.lineTo(ex - sd * 30, ey - 40);
+    g.stroke();
+    // paint running out of the socket, down the cheek
+    g.strokeStyle = "#ff2fb4";
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(ex, ey + 52);
+    g.lineTo(ex + sd * 6, ey + 104 + rnd() * 40);
+    g.stroke();
+    g.beginPath();
+    g.arc(ex + sd * 6, ey + 112 + rnd() * 30, 5, 0, Math.PI * 2);
+    g.fillStyle = "#ff2fb4";
+    g.fill();
+  }
+
+  // nose: a fat ball of orange light
+  const nose = g.createRadialGradient(cx - 6, cy + 34, 2, cx, cy + 40, 34);
+  nose.addColorStop(0, "#ffe6c2");
+  nose.addColorStop(0.5, "#ffb02e");
+  nose.addColorStop(1, "rgba(255, 122, 46, 0)");
+  g.fillStyle = nose;
+  g.beginPath();
+  g.arc(cx, cy + 40, 32, 0, Math.PI * 2);
+  g.fill();
+
+  // the grin: a wide dark mouth with a zigzag of teeth
+  g.fillStyle = "#0b0313";
+  g.beginPath();
+  g.moveTo(cx - 118, cy + 82);
+  g.quadraticCurveTo(cx, cy + 168, cx + 118, cy + 82);
+  g.quadraticCurveTo(cx, cy + 126, cx - 118, cy + 82);
+  g.fill();
+  g.strokeStyle = "#ff2fb4";
+  g.lineWidth = 7;
+  g.stroke();
+  g.fillStyle = "#f3eaff";
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6;
+    const x0 = cx - 96 + t * 192;
+    const drop = Math.sin(t * Math.PI) * 46;
+    g.beginPath();
+    g.moveTo(x0 - 11, cy + 90);
+    g.lineTo(x0 + 11, cy + 90);
+    g.lineTo(x0, cy + 108 + drop);
+    g.fill();
+  }
+
+  // stars and drips over the whole board
+  for (let i = 0; i < 80; i++) {
+    g.fillStyle = neon[Math.floor(rnd() * neon.length)];
+    g.globalAlpha = 0.4 + rnd() * 0.55;
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 0.9 + rnd() * 2.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  return finish(canvas, 1);
+}
+
+/**
+ * Bone on black: a blacklit skull board with splashes of UV paint, for the far
+ * end of the crooked alley. Unlit, like all the blacklight paint here.
+ */
+export function spookyTexture(seed = 23) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const neon = ["#ff2fb4", "#22e6ff", "#9dff3d", "#ffb02e", "#b46bff"];
+
+  g.fillStyle = "#0f0619";
+  g.fillRect(0, 0, S, S);
+
+  // thrown splashes of paint
+  for (let i = 0; i < 26; i++) {
+    g.fillStyle = neon[Math.floor(rnd() * neon.length)];
+    g.globalAlpha = 0.12 + rnd() * 0.16;
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 20 + rnd() * 90, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  // three skulls, the middle one the largest
+  const skulls = [
+    { x: S * 0.29, y: S * 0.36, r: 56 },
+    { x: S * 0.7, y: S * 0.3, r: 46 },
+    { x: S * 0.52, y: S * 0.7, r: 74 },
+  ];
+  for (const sk of skulls) {
+    g.fillStyle = "#efe6ff";
+    g.beginPath();
+    g.ellipse(sk.x, sk.y, sk.r * 0.92, sk.r, 0, 0, Math.PI * 2);
+    g.fill();
+    // jaw
+    g.fillRect(sk.x - sk.r * 0.5, sk.y + sk.r * 0.55, sk.r, sk.r * 0.55);
+    g.fillStyle = "#0b0313";
+    for (const sd of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(sk.x + sd * sk.r * 0.42, sk.y - sk.r * 0.05, sk.r * 0.26, sk.r * 0.3, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.beginPath();
+    g.moveTo(sk.x, sk.y + sk.r * 0.16);
+    g.lineTo(sk.x - sk.r * 0.14, sk.y + sk.r * 0.45);
+    g.lineTo(sk.x + sk.r * 0.14, sk.y + sk.r * 0.45);
+    g.fill();
+    // teeth
+    g.strokeStyle = "#0b0313";
+    g.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      const tx = sk.x - sk.r * 0.42 + (i / 4) * sk.r * 0.84;
+      g.beginPath();
+      g.moveTo(tx, sk.y + sk.r * 0.66);
+      g.lineTo(tx, sk.y + sk.r * 1.02);
+      g.stroke();
+    }
+    // a glow of cyan round the sockets
+    g.strokeStyle = "#22e6ff";
+    g.lineWidth = 3;
+    for (const sd of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(sk.x + sd * sk.r * 0.42, sk.y - sk.r * 0.05, sk.r * 0.26, sk.r * 0.3, 0, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+
+  // drips of paint and a few stars
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S * 0.8;
+    g.strokeStyle = neon[Math.floor(rnd() * neon.length)];
+    g.globalAlpha = 0.45;
+    g.lineWidth = 1.5 + rnd() * 2.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (rnd() - 0.5) * 6, y + 14 + rnd() * 60);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = neon[Math.floor(rnd() * neon.length)];
+    g.globalAlpha = 0.3 + rnd() * 0.5;
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 0.8 + rnd() * 2, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  return finish(canvas, 1);
+}
+
 /** Overcast late-afternoon sky for the background plane. */
 export function skyTexture() {
   const canvas = document.createElement("canvas");

@@ -66,6 +66,20 @@ watchtower or spoil mound stands on the settlement. The showground is in
 `src/showground.js`; the blacklight paint is `blacklightTexture` in
 `src/textures.js`, and it stays bright because it is unlit.
 
+### Blacklight and spooks
+
+The funhouse territory is lit for blacklight. `src/spooks.js` stands a crew of
+clowns round the bowl: nine figures in near-black suits with UV paint on them,
+each with hollow eye sockets, a pin of cyan light in each eye, angry brows, drips
+down the cheeks and a grin with fangs. Four more clowns are in front of the Crooked House, four walk
+the midway, one waits at the gate arch, one is at the big top porch and the rest
+are down the alley. Above the midway hang blacklit clown-face boards, and scrap
+hoods hold violet tubes with a haze cone under them. Splashes of UV paint lie on
+the boards below. The clown face over the Crooked House door is painted the same
+way, and two bone boards with skulls stand where the alley meets the Sump. All of
+it is unlit, so it keeps its colour in shade, and none of it casts a shadow. The
+Tour button "blacklight" frames it.
+
 ### The two scenes
 
 `/` is the base stronghold. `/?variant=war` is the war-party variant on the same

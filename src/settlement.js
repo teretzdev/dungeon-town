@@ -16,6 +16,7 @@ import { buildMarket } from "./market.js";
 import { buildFair } from "./fair.js";
 import { buildFunhouse } from "./funhouse.js";
 import { buildShowground } from "./showground.js";
+import { buildSpooks } from "./spooks.js";
 
 const TAU = Math.PI * 2;
 
@@ -88,6 +89,7 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
   const fair = buildFair(root, mats, { field, motion, baseY });
   const funhouse = buildFunhouse(root, mats, { motion, baseY });
   const showground = buildShowground(root, mats, { baseY });
+  const spooks = buildSpooks(root, mats, { baseY });
 
   /* --------------------------------------------------------- loose salvage */
 
@@ -246,6 +248,7 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
     portals: funhouse.portals,
     signs: funhouse.signs,
     showground,
+    spooks,
     arena,
     market,
     fair,

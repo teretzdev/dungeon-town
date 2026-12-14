@@ -393,29 +393,52 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   put(mats.cloth, box(0.05, 1.2, 2.4, -4.15, 3.6, -5.2, 0, 0.1, 0.12));
   put(mats.scrap, box(2.2, 0.06, 1.6, 1.2, 6.6, 3.6, 0.12, 0, 0));
 
-  // the clown face over the door: pale plate, two eyes with pupils, a pink
-  // nose and a painted grin hanging over the doorway
-  put(cream, box(0.18, 1.7, 5.6, 4.34, 5.45, 0));
+  // the clown face over the door, painted for blacklight: a bone plate, hollow
+  // sockets with one pin of cyan light in each, angry paint brows, drips down
+  // the cheeks and a wide grin with fangs hanging over the doorway
+  put(mats.uvBone, box(0.18, 1.7, 5.6, 4.34, 5.45, 0));
   for (const sd of [-1, 1]) {
-    const eye = new THREE.CircleGeometry(0.62, 18);
-    eye.rotateY(Math.PI / 2);
-    eye.translate(4.46, 5.62, sd * 1.6);
-    put(cream, eye);
-    const pupil = new THREE.CircleGeometry(0.3, 12);
-    pupil.rotateY(Math.PI / 2);
-    pupil.translate(4.47, 5.62, sd * 1.6 + 0.14);
-    put(mats.trim, pupil);
-    // a neon brow over each eye, so the face glows after dark
-    put(mats.neonCyan, box(0.1, 0.1, 1.5, 4.44, 6.16, sd * 1.6));
+    const socket = new THREE.CircleGeometry(0.74, 20);
+    socket.rotateY(Math.PI / 2);
+    socket.translate(4.47, 5.62, sd * 1.6);
+    put(mats.trim, socket);
+    // a broken ring of UV paint round each socket, so it reads as paint and
+    // not as a pair of round glasses
+    const rim = new THREE.TorusGeometry(0.78, 0.07, 5, 16, Math.PI * 1.45);
+    rim.rotateZ(sd * 1.1);
+    rim.rotateY(Math.PI / 2);
+    rim.translate(4.47, 5.62, sd * 1.6);
+    put(mats.uvViolet, rim);
+    // the pin of light deep in the socket
+    put(mats.uvCyan, box(0.07, 0.14, 0.14, 4.5, 5.6, sd * 1.6 + 0.12));
+    // the brow, dragged down towards the nose
+    put(mats.uvPink, box(0.1, 0.14, 1.15, 4.46, 6.14, sd * 1.5, 0, sd * 0.34, 0));
+    // paint running out of the socket, down the cheek
+    put(mats.uvPink, box(0.09, 0.95, 0.1, 4.46, 4.88, sd * 1.72));
+    put(mats.uvPink, box(0.09, 0.5, 0.09, 4.46, 4.66, sd * 1.72 - sd * 0.18));
   }
   const nose = new THREE.SphereGeometry(0.4, 10, 8);
   nose.translate(4.55, 5.2, 0);
   put(candy(0), nose);
-  const grin = new THREE.TorusGeometry(2.05, 0.2, 5, 18, Math.PI);
-  grin.rotateZ(Math.PI);
-  grin.rotateY(Math.PI / 2);
-  grin.translate(4.42, 4.6, 0);
-  put(candy(0), grin);
+  // the grin: a dark mouth, a line of paint for the lips and fangs in front
+  put(mats.trim, box(0.07, 0.72, 4.1, 4.4, 4.28, 0));
+  for (let i = 0; i <= 14; i++) {
+    const t = -1.05 + (i / 14) * 2.1;
+    const z = Math.sin(t) * 2.05;
+    const y = 4.7 - Math.cos(t) * 0.6;
+    put(candy(0), box(0.11, 0.3, 0.32, 4.47, y, z));
+    if (i === 2 || i === 5 || i === 9 || i === 12) {
+      const fang = new THREE.ConeGeometry(0.16, 0.5, 4);
+      fang.rotateX(Math.PI);
+      fang.translate(4.52, y - 0.3, z);
+      put(mats.uvBone, fang);
+    }
+  }
+  // a blacklight hood under each end of the plate, so the face burns at night
+  for (const sd of [-1, 1]) {
+    put(mats.steel, box(0.5, 0.16, 0.3, 4.7, 5.9, sd * 2.5));
+    put(mats.uvLamp, box(0.4, 0.07, 0.07, 4.7, 5.8, sd * 2.5));
+  }
 
   // the tower, three wonky storeys and a striped cap
   const towerX = 1.9;

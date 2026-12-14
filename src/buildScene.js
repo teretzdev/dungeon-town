@@ -55,6 +55,17 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
     mats.water,
     mats.flame,
     mats.flameHot,
+    mats.uvFace,
+    mats.uvSpook,
+    mats.uvPink,
+    mats.uvCyan,
+    mats.uvLime,
+    mats.uvViolet,
+    mats.uvOrange,
+    mats.uvBone,
+    mats.uvDark,
+    mats.uvLamp,
+    mats.uvGlow,
   ]);
   root.traverse((o) => {
     if (o.isMesh && noShadow.has(o.material)) o.castShadow = false;
