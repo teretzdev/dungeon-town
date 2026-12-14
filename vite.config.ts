@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 // Preview hostnames are supplied at runtime so they never land in the repo.
@@ -15,5 +15,9 @@ export default defineConfig({
     port: 3000,
     // Only the exact preview hostname is allowed; no blanket allowance.
     allowedHosts: previewHosts.length ? previewHosts : undefined,
+  },
+  test: {
+    // The imported scenes carry their own node:test files; they are not ours to run.
+    exclude: ['**/node_modules/**', '**/dist/**', 'vendor/**'],
   },
 });

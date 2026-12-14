@@ -21,7 +21,8 @@ npm run build    # typecheck + production build
   in `vendor/walker-src/src/crawler.js`. It reads three from `vendor/three`.
 - `vendor/riverwatch/` — the Riverwatch salvage scene, moved here from the old
   repo root so the game could keep it. It has its own `index.html`,
-  `package.json`, `export.html` and `src/`.
+  `package.json`, `export.html` and `src/`; run `npm install` in that folder to
+  view it.
 - `files/` — the dungeon-town renders and GLB exports. `files/index.html` is the
   gallery, `files/level-3d.html` the model viewer.
 - The Blender scripts (`blender_town.py`, `statue_*.py`, `town_*.py`, …) build
