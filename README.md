@@ -24,7 +24,8 @@ npm run build    # typecheck + production build
   `package.json`, `export.html` and `src/`; run `npm install` in that folder to
   view it.
 - `files/` — the dungeon-town renders and GLB exports. `files/index.html` is the
-  gallery, `files/level-3d.html` the model viewer.
+  gallery, `files/level-3d.html` the model viewer. The build copies this folder
+  to `dist/files/`, so a production build ships both pages and their assets.
 - The Blender scripts (`blender_town.py`, `statue_*.py`, `town_*.py`, …) build
   and render the town diorama. `assets/LeePerrySmith.glb` is the head scan.
 

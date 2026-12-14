@@ -1,18 +1,17 @@
-// One module at a time, in a popup over the crawler hub: the sheet stays short
-// and the heavy panels (bay, board, workshop) only load when they are opened.
+// One module at a time, laid over the crawler hub: the scene keeps the whole
+// screen and the sheet stands to its right, so nothing hides what you came to
+// see. The heavy panels (bay, board, workshop) only load when opened.
 import { useEffect, type ReactNode } from 'react';
 
 interface Props {
   kicker?: string;
   title: string;
   wide?: boolean;
-  /** Stand to the side of the screen, so the room behind stays in view. */
-  docked?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
 
-export default function Dialog({ kicker, title, wide, docked, onClose, children }: Props) {
+export default function Dialog({ kicker, title, wide, onClose, children }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -27,9 +26,9 @@ export default function Dialog({ kicker, title, wide, docked, onClose, children 
   }, [onClose]);
 
   return (
-    <div className={`dialog-backdrop${docked ? ' docked' : ''}`} onClick={onClose} role="presentation">
+    <div className="dialog-backdrop" onClick={onClose} role="presentation">
       <section
-        className={`dialog ${wide ? 'wide' : ''}${docked ? ' docked' : ''}`}
+        className={`dialog ${wide ? 'wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

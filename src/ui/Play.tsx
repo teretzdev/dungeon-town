@@ -32,8 +32,6 @@ interface Props {
   onReturn: () => void;
   /** True when this fight was picked up from a reload rather than just deployed. */
   resume?: boolean;
-  /** Run the scene on the bridge holomap, with the room behind the HUD. */
-  inset?: boolean;
   /** The light and the weather this job is played in. */
   conditions?: Conditions;
 }
@@ -63,7 +61,7 @@ function useReducedMotion(): boolean {
   return reduced;
 }
 
-export default function Play({ state, setState, onReturn, resume = false, inset = false, conditions }: Props) {
+export default function Play({ state, setState, onReturn, resume = false, conditions }: Props) {
   const sky = conditions ?? conditionsFor(1);
   const [target, setTarget] = useState<string | null>(null);
   const [pushArmed, setPushArmed] = useState(false);
@@ -323,7 +321,7 @@ export default function Play({ state, setState, onReturn, resume = false, inset 
     objective.kind === 'survive' ? `${Math.min(state.volleys, objective.volleys)}/${objective.volleys}` : null;
 
   return (
-    <main className={`stage ${reduced ? 'calm' : ''}${inset ? ' inset' : ''}`}>
+    <main className={`stage ${reduced ? 'calm' : ''}`}>
       <World
         mode="battle"
         className="stage-world"

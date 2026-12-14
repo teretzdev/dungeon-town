@@ -12,8 +12,6 @@ import { GEAR } from '../../data/catalogue';
 import type { Pregen } from '../../data/pregens';
 import { Gauge, SlotBay, costLabel, type BayItem } from '../Instruments';
 import { GearIcon, gearIcon } from '../Glyphs';
-import { walkerVariantFor } from '../Walker';
-import { World } from '../World';
 
 interface Props {
   campaign: Campaign;
@@ -35,25 +33,20 @@ export default function MechBay({ campaign, pregen, onChange }: Props) {
 
   return (
     <div className="dialog-stack">
-      <div className="bay-hero">
-        <div className="bay-figure">
-          <span className="bay-scan" aria-hidden="true" />
-          <World mode="bay" variant={walkerVariantFor(mech.name)} damaged={campaign.sp <= mech.maxSp / 3} />
+      {/* The frame itself is the room behind this sheet; here is what it says. */}
+      <div className="bay-readout">
+        <div className="gauges">
+          <Gauge label="Structure" value={campaign.sp} max={mech.maxSp} tone="sp" />
+          <Gauge label="Pilot HP" value={campaign.pilotHp} max={pregen.pilot.hp} tone="hp" />
+          <Gauge label="Stress" value={campaign.pilotStress} max={pregen.pilot.stress} tone="stress" />
         </div>
-        <div className="bay-readout">
-          <div className="gauges">
-            <Gauge label="Structure" value={campaign.sp} max={mech.maxSp} tone="sp" />
-            <Gauge label="Pilot HP" value={campaign.pilotHp} max={pregen.pilot.hp} tone="hp" />
-            <Gauge label="Stress" value={campaign.pilotStress} max={pregen.pilot.stress} tone="stress" />
-          </div>
-          <div className="hardpoints">
-            {mounted.length === 0 && <span className="muted small">Bare chassis</span>}
-            {mounted.map((name) => (
-              <span key={name} className="hp" title={name}>
-                <GearIcon name={gearIcon(name)} size={16} />
-              </span>
-            ))}
-          </div>
+        <div className="hardpoints">
+          {mounted.length === 0 && <span className="muted small">Bare chassis</span>}
+          {mounted.map((name) => (
+            <span key={name} className="hp" title={name}>
+              <GearIcon name={gearIcon(name)} size={16} />
+            </span>
+          ))}
         </div>
       </div>
 

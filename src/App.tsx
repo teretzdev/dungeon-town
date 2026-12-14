@@ -23,11 +23,8 @@ import Crawler from './ui/Crawler';
 import Setup from './ui/Setup';
 import Play from './ui/Play';
 import Replay from './ui/Replay';
-import { World } from './ui/World';
-import { walkerVariantFor } from './ui/Walker';
 import type { CrawlerView } from './world/crawler';
 import { conditionsFor } from './world/conditions';
-import { loadQuality } from './world/quality';
 
 export default function App() {
   // One run per browser: the crawler sheet is the save file. An unfinished
@@ -109,12 +106,8 @@ export default function App() {
     setCampaign(null);
   };
 
-  const home = campaign ? pregenById(campaign.pilotId) : null;
   // The week's light and weather, outside and in the field.
   const conditions = conditionsFor(campaign?.week ?? 1);
-  const lit = !!campaign && [...campaign.systems, ...campaign.modules].includes('Floodlights');
-  // From the bridge, the job runs on the holomap you are standing at.
-  const onBridge = !!scene && fightFrom === 'bridge';
 
   return (
     <div className={`app${campaign && !scene && !replay ? ' app-hub' : ''}`}>
@@ -135,27 +128,6 @@ export default function App() {
 
       {replay ? (
         <Replay recording={replay} onExit={() => setReplay(null)} />
-      ) : scene && onBridge ? (
-        <div className="fight-room">
-          <World
-            mode="crawler"
-            className="crawler-bg"
-            quality={loadQuality()}
-            view="bridge"
-            conditions={conditions}
-            variant={home ? walkerVariantFor(home.mech.name) : undefined}
-            damaged={campaign && home ? campaign.sp < home.mech.maxSp : false}
-            gear={campaign ? [...campaign.systems, ...campaign.modules] : []}
-          />
-          <Play
-            inset
-            conditions={conditions}
-            state={scene}
-            setState={(updater) => setScene((prev) => (prev ? updater(prev) : prev))}
-            onReturn={returnToCrawler}
-            resume={resumed}
-          />
-        </div>
       ) : scene ? (
         <Play
           state={scene}

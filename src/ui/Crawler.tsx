@@ -139,6 +139,12 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
   const damaged = campaign.sp < mech.maxSp;
   const canDeploy = deployable(campaign);
   const close = () => setPanel(null);
+  // The bay sheet is about the frame standing in the bay, so opening it walks you
+  // into that room: the scene behind the sheet is the Mech you are fitting.
+  const openPanel = (id: PanelId) => {
+    if (id === 'bay') setView('mechbay');
+    setPanel(id);
+  };
 
   const exportRun = () => {
     const blob = new Blob([exportSave(campaign)], { type: 'application/json' });
@@ -189,7 +195,7 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
         conditions={conditions}
         lit={fit.includes('Floodlights')}
         onDoor={setView}
-        onMech={() => setPanel('bay')}
+        onMech={() => openPanel('bay')}
         onSlow={handleSlow}
         variant={walkerVariantFor(mech.name)}
         damaged={damaged}
@@ -288,7 +294,7 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
             )}
             <p className="crawler-room-hint">Drag to look around, or click a hatch to walk on.</p>
           </div>
-          <button className="ghost" onClick={() => setPanel(ROOMS[view].panel)}>
+          <button className="ghost" onClick={() => openPanel(ROOMS[view].panel)}>
             {ROOMS[view].action}
           </button>
         </section>
@@ -308,12 +314,12 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
       </nav>
 
       <nav className="crawler-dock" aria-label="Crawler modules">
-        <button className="dock-btn deploy" onClick={() => setPanel('board')}>
+        <button className="dock-btn deploy" onClick={() => openPanel('board')}>
           <span>Deploy</span>
           <strong>Take a job</strong>
         </button>
         {modules.map((module) => (
-          <button key={module.id} className="dock-btn" onClick={() => setPanel(module.id)}>
+          <button key={module.id} className="dock-btn" onClick={() => openPanel(module.id)}>
             <span>{module.kicker}</span>
             <strong>{module.title}</strong>
           </button>
@@ -333,7 +339,7 @@ export default function Crawler({ campaign, onChange, onDeploy, onReset, onRepla
       )}
 
       {panel === 'bay' && (
-                  <Dialog kicker={mech.pattern} title="Mech bay" wide docked={view === 'mechbay'} onClose={close}>
+        <Dialog kicker={mech.pattern} title="Mech bay" onClose={close}>
           <MechBay campaign={campaign} pregen={pregen} onChange={onChange} />
         </Dialog>
       )}
