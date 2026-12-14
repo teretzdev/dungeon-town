@@ -61,6 +61,8 @@ controls.maxPolarAngle = Math.PI * 0.475;
 controls.minDistance = 14;
 controls.maxDistance = 150;
 
+const clock = new THREE.Clock();
+
 /* ------------------------------------------------------------------ textures */
 function stoneTexture(tint, dark, light) {
   const s = 512, c = document.createElement("canvas");
@@ -658,12 +660,19 @@ const built = MODELS.map((m) => {
 /* the salvage yards are exported GLBs rather than procedural dungeons; they
    ship meshopt-compressed, so the decoder has to ride along */
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const mixers = new Map();
 MODELS.forEach((m, i) => {
   if (!m.url) return;
   gltfLoader.load(
     m.url,
     (gltf) => {
       built[i].add(gltf.scene);
+      /* the yards ship one baked loop: jets flicker, cranes slew, bales swing */
+      if (gltf.animations.length) {
+        const mixer = new THREE.AnimationMixer(gltf.scene);
+        for (const clip of gltf.animations) mixer.clipAction(clip).play();
+        mixers.set(i, mixer);
+      }
       if (current === i) fit(built[i], true);
     },
     undefined,
@@ -730,7 +739,10 @@ select(current);
 let raf = 0;
 function tick() {
   raf = requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.1);
   const t = performance.now() / 1000;
+  const mixer = mixers.get(current);
+  if (mixer) mixer.update(dt);
   for (const fl of FLAMES) {
     const k = 0.82 + 0.16 * Math.sin(t * 9.3 + fl.ph) + 0.09 * Math.sin(t * 21.7 + fl.ph * 2.1);
     fl.l.intensity = fl.base * k;
@@ -742,6 +754,9 @@ function tick() {
 }
 tick();
 document.getElementById("loading").style.display = "none";
+
+/* handle for scripted checks: read the clips and the moving parts */
+window.level3d = { scene, camera, mixers, select };
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;

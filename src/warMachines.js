@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { seeded } from "./textures.js";
-import { paintAt, BALE_H } from "./carBale.js";
+import { BALE_H } from "./carBale.js";
 import { closestOnPath, outwardNormal, pathAt, perimeter } from "./mapWall.js";
 import { pickInside } from "./props.js";
 import { box, tube, strut, addMerged } from "./parts.js";
-import { truckParts, craneParts } from "./stronghold.js";
+import { truckParts, addCrane } from "./stronghold.js";
 
 const TAU = Math.PI * 2;
 const COURSE = BALE_H * 0.94;
@@ -250,7 +250,7 @@ function flamerParts() {
  * A flamethrower trailer. `firing` sends a tapered jet off the lance with a
  * hotter core, so a couple across the gates read as lit even in a still.
  */
-function addFlamer(parent, mats, { firing = false } = {}) {
+function addFlamer(parent, mats, { firing = false, id = "flame-jet-0" } = {}) {
   const grp = new THREE.Group();
   const { steel, paint, rubber } = flamerParts();
   addMerged(grp, steel, mats.steel, "flamer steel");
@@ -263,34 +263,48 @@ function addFlamer(parent, mats, { firing = false } = {}) {
   const pilot = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.42, 10), mats.flame);
   pilot.geometry.rotateZ(-Math.PI / 2);
   pilot.position.copy(nozzle).add(new THREE.Vector3(0.24, 0.02, 0));
-  grp.add(pilot);
 
-  if (firing) {
-    const jet = new THREE.Mesh(flameCone(0.62, 5.6), mats.flame);
-    jet.position.copy(nozzle).add(new THREE.Vector3(2.7, 0.62, 0));
-    jet.rotation.z = -0.17; // thrown slightly upwards as it leaves the lance
-    grp.add(jet);
-    // two offshoots give the plume some body instead of one clean triangle
-    for (const [yaw, lift, len] of [[0.2, 0.1, 3.4], [-0.22, -0.06, 2.9]]) {
-      const lick = new THREE.Mesh(flameCone(0.3, len, 10), mats.flame);
-      lick.position.copy(nozzle).add(new THREE.Vector3(1.7, 0.4 + lift, 0));
-      lick.rotation.set(-0.17, yaw, 0, "YZX");
-      grp.add(lick);
-    }
-    const core = new THREE.Mesh(flameCone(0.22, 2.4, 12), mats.flameHot);
-    core.position.copy(nozzle).add(new THREE.Vector3(1.2, 0.28, 0));
-    core.rotation.z = -0.17;
-    grp.add(core);
-    // hot blob right at the nozzle, so the lance reads as lit from up close
-    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), mats.flameHot);
-    mouth.position.copy(nozzle).add(new THREE.Vector3(0.24, 0.03, 0));
-    grp.add(mouth);
+  if (!firing) {
+    grp.add(pilot);
+    parent.add(grp);
+    return { group: grp, jet: null };
   }
+
+  // every flame mesh sits in one group pinned at the nozzle, so scaling the
+  // group stretches the plume from the lance and never moves its mouth
+  const jet = new THREE.Group();
+  jet.name = id;
+  jet.position.copy(nozzle);
+  grp.add(jet);
+
+  pilot.position.set(0.24, 0.02, 0);
+  jet.add(pilot);
+
+  const plume = new THREE.Mesh(flameCone(0.62, 5.6), mats.flame);
+  plume.position.set(2.7, 0.62, 0);
+  plume.rotation.z = -0.17; // thrown slightly upwards as it leaves the lance
+  jet.add(plume);
+  // two offshoots give the plume some body instead of one clean triangle
+  for (const [yaw, lift, len] of [[0.2, 0.1, 3.4], [-0.22, -0.06, 2.9]]) {
+    const lick = new THREE.Mesh(flameCone(0.3, len, 10), mats.flame);
+    lick.position.set(1.7, 0.4 + lift, 0);
+    lick.rotation.set(-0.17, yaw, 0, "YZX");
+    jet.add(lick);
+  }
+  const core = new THREE.Mesh(flameCone(0.22, 2.4, 12), mats.flameHot);
+  core.position.set(1.2, 0.28, 0);
+  core.rotation.z = -0.17;
+  jet.add(core);
+  // hot blob right at the nozzle, so the lance reads as lit from up close
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), mats.flameHot);
+  mouth.position.set(0.24, 0.03, 0);
+  jet.add(mouth);
+
   parent.add(grp);
-  return grp;
+  return { group: grp, jet };
 }
 
-export function buildFlamers(scene, mats, poly, gates, baseY) {
+export function buildFlamers(scene, mats, poly, gates, baseY, motion) {
   const rnd = seeded(3319);
   let flamers = 0;
 
@@ -309,7 +323,8 @@ export function buildFlamers(scene, mats, poly, gates, baseY) {
     // the flame reads as a length from anywhere on the wall
     grp.rotation.y = Math.atan2(-out.y, out.x) + 0.75;
     grp.name = `${name} flamethrower`;
-    addFlamer(grp, mats, { firing: true });
+    const rig = addFlamer(grp, mats, { firing: true, id: `flame-jet-${flamers}` });
+    motion?.addJet(rig.jet, flamers * 1.7);
     scene.add(grp);
     flamers += 1;
 
@@ -339,7 +354,7 @@ export function buildFlamers(scene, mats, poly, gates, baseY) {
 
 /* -------------------------------------------------------- cranes at work */
 
-export function buildWarCranes(scene, field, mats, poly, baseY) {
+export function buildWarCranes(scene, field, mats, poly, baseY, motion) {
   const rnd = seeded(6067);
   let cranes = 0;
   for (let i = 0; i < 3; i++) {
@@ -350,44 +365,14 @@ export function buildWarCranes(scene, field, mats, poly, baseY) {
     grp.rotation.y = rnd() * TAU;
     grp.name = "work crane";
 
-    const { steel, paint, top } = craneParts();
-    addMerged(grp, steel, mats.steel, "crane steel");
-    addMerged(grp, paint, mats.scrap, "crane machinery");
-
-    if (i === 1) {
-      // wrecking ball in place of the magnet
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), mats.scrap);
-      ball.position.set(9.4, top - 8.2, 0);
-      ball.castShadow = true;
-      grp.add(ball);
-      addMerged(grp, [box(0.07, 6.6, 0.07, 9.4, top - 3.8, 0)], mats.steel, "ball cable");
-    } else {
-      const load = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.5, 2.4), mats.scrap);
-      load.position.set(9.4, top - 7.4, 0);
-      load.rotation.y = rnd();
-      load.castShadow = true;
-      grp.add(load);
-      addMerged(grp, [box(0.07, 6.6, 0.07, 9.4, top - 3.8, 0)], mats.steel, "load cable");
-    }
+    const rig = addCrane(grp, mats, {
+      id: `work-crane-${i}`,
+      load: i === 1 ? "ball" : "crate",
+      lift: rnd(),
+    });
     scene.add(grp);
     cranes += 1;
-
-    // a bale still swinging off the hook on the magnet cranes
-    const hook = new THREE.Vector3(9.4, top - 8.6, 0).applyAxisAngle(
-      new THREE.Vector3(0, 1, 0),
-      grp.rotation.y,
-    );
-    if (i !== 1) {
-      field.add({
-        x: at.x + hook.x,
-        y: baseY + hook.y - 1.6,
-        z: at.y + hook.z,
-        yaw: grp.rotation.y + 0.6,
-        roll: 0.2,
-        scale: 1.03,
-        color: paintAt(rnd),
-      });
-    }
+    motion?.addCrane(rig, 0.7 + i * 1.9);
   }
   return cranes;
 }
@@ -399,7 +384,7 @@ export function buildWarCranes(scene, field, mats, poly, baseY) {
  * trucks on the approaches, flamethrowers firing across two gates and heavy
  * cranes working the yard.
  */
-export function buildWarMachines(scene, field, mats, poly, gates, towers, baseY) {
+export function buildWarMachines(scene, field, mats, poly, gates, towers, baseY, motion) {
   const rnd = seeded(5150);
   const stats = { guns: 0, flamers: 0, trucks: 0, cranes: 0 };
 
@@ -426,7 +411,7 @@ export function buildWarMachines(scene, field, mats, poly, gates, towers, baseY)
   const trucks = buildWarTrucks(scene, mats, poly, gates, baseY);
   stats.trucks = trucks.trucks;
   stats.guns += trucks.guns;
-  stats.flamers = buildFlamers(scene, mats, poly, gates, baseY);
-  stats.cranes = buildWarCranes(scene, field, mats, poly, baseY);
+  stats.flamers = buildFlamers(scene, mats, poly, gates, baseY, motion);
+  stats.cranes = buildWarCranes(scene, field, mats, poly, baseY, motion);
   return stats;
 }

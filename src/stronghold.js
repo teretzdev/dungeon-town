@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { seeded } from "./textures.js";
-import { randomPaint } from "./carBale.js";
+import { randomPaint, BALE_H } from "./carBale.js";
 import { closestOnPath, outwardNormal, offsetPoly, insidePoly } from "./mapWall.js";
 import { pickInside } from "./props.js";
 import { box, tube, strut, addMerged } from "./parts.js";
@@ -180,26 +180,32 @@ export function buildGatehouses(scene, mats, gates, poly, baseY) {
 
 /* ----------------------------------------------------------------- cranes */
 
+/**
+ * Crane geometry in two parts: the fixed mast, and the jib with its
+ * counterweight, cab and trolley. The split lets the jib slew on the tower.
+ */
 export function craneParts() {
-  const steel = [];
-  const paint = [];
+  const towerSteel = [];
+  const towerPaint = [];
+  const jibSteel = [];
+  const jibPaint = [];
   const H = 15;
   const JIB = 15;
 
-  paint.push(box(4.6, 1.1, 4.6, 0, 0.55, 0)); // concrete pad
+  towerPaint.push(box(4.6, 1.1, 4.6, 0, 0.55, 0)); // concrete pad
   for (const sx of [-0.78, 0.78]) {
     for (const sz of [-0.78, 0.78]) {
-      steel.push(box(0.26, H, 0.26, sx, H / 2 + 1.1, sz));
+      towerSteel.push(box(0.26, H, 0.26, sx, H / 2 + 1.1, sz));
     }
   }
   for (let y = 2.2; y < H + 1; y += 2.4) {
     for (const sz of [-0.78, 0.78]) {
-      steel.push(box(1.56, 0.1, 0.12, 0, y, sz));
+      towerSteel.push(box(1.56, 0.1, 0.12, 0, y, sz));
     }
     for (const sx of [-0.78, 0.78]) {
-      steel.push(box(0.12, 0.1, 1.56, sx, y, 0));
+      towerSteel.push(box(0.12, 0.1, 1.56, sx, y, 0));
     }
-    steel.push(
+    towerSteel.push(
       strut(
         new THREE.Vector3(-0.78, y, -0.78),
         new THREE.Vector3(0.78, y + 2.4, -0.78),
@@ -207,7 +213,7 @@ export function craneParts() {
         0.09,
       ),
     );
-    steel.push(
+    towerSteel.push(
       strut(
         new THREE.Vector3(0.78, y, 0.78),
         new THREE.Vector3(-0.78, y + 2.4, 0.78),
@@ -220,59 +226,110 @@ export function craneParts() {
   const top = H + 1.15;
   // jib: two bottom chords, one top chord, zig-zag lacing
   for (const sz of [-0.62, 0.62]) {
-    steel.push(box(JIB, 0.24, 0.24, JIB / 2, top, sz));
+    jibSteel.push(box(JIB, 0.24, 0.24, JIB / 2, top, sz));
     for (let x = 1; x < JIB; x += 1.7) {
-      steel.push(strut(new THREE.Vector3(x, top, sz), new THREE.Vector3(x + 0.85, top + 0.8, sz), 0.07, 0.07));
+      jibSteel.push(strut(new THREE.Vector3(x, top, sz), new THREE.Vector3(x + 0.85, top + 0.8, sz), 0.07, 0.07));
     }
   }
-  steel.push(box(JIB, 0.2, 0.2, JIB / 2, top + 0.8, 0));
+  jibSteel.push(box(JIB, 0.2, 0.2, JIB / 2, top + 0.8, 0));
   for (let x = 0.6; x < JIB; x += 1.7) {
     for (const sz of [-0.62, 0.62]) {
-      steel.push(box(0.07, 0.8, 0.07, x, top + 0.4, sz));
+      jibSteel.push(box(0.07, 0.8, 0.07, x, top + 0.4, sz));
     }
   }
   // counter-jib and its counterweight
-  steel.push(box(5.2, 0.22, 0.22, -2.6, top, -0.62));
-  steel.push(box(5.2, 0.22, 0.22, -2.6, top, 0.62));
-  paint.push(box(2.2, 1.5, 2.4, -4.6, top - 0.4, 0));
+  jibSteel.push(box(5.2, 0.22, 0.22, -2.6, top, -0.62));
+  jibSteel.push(box(5.2, 0.22, 0.22, -2.6, top, 0.62));
+  jibPaint.push(box(2.2, 1.5, 2.4, -4.6, top - 0.4, 0));
   // cab
-  paint.push(box(1.9, 1.7, 2.0, 1.5, top + 1.5, 0));
-  // trolley, cable and magnet
-  paint.push(box(1.1, 0.5, 1.4, 9.4, top - 0.35, 0));
-  steel.push(box(0.06, 6.4, 0.06, 9.4, top - 3.7, 0));
-  paint.push(box(1.2, 0.8, 1.2, 9.4, top - 7.2, 0));
-  steel.push(tube(1.05, 0.75, 0.5, 16, 9.4, top - 8.0, 0));
-  return { steel, paint, top };
+  jibPaint.push(box(1.9, 1.7, 2.0, 1.5, top + 1.5, 0));
+  // trolley at the far end, where the hook hangs
+  jibPaint.push(box(1.1, 0.5, 1.4, 9.4, top - 0.35, 0));
+  return { towerSteel, towerPaint, jibSteel, jibPaint, top };
 }
 
-export function buildCranes(scene, field, mats, poly, baseY) {
+/**
+ * A tower crane with a slewing jib and a swinging hook. `id` names the moving
+ * parts so the GLB can carry their loop; `load` picks what hangs on the hook.
+ */
+export function addCrane(parent, mats, { id = "crane-0", load = "magnet", lift = 0 } = {}) {
+  const parts = craneParts();
+  const grp = new THREE.Group();
+  addMerged(grp, parts.towerSteel, mats.steel, "crane mast steel");
+  addMerged(grp, parts.towerPaint, mats.scrap, "crane ballast");
+
+  const slew = new THREE.Group();
+  slew.name = `${id}-slew`;
+  grp.add(slew);
+  addMerged(slew, parts.jibSteel, mats.steel, "crane jib steel");
+  addMerged(slew, parts.jibPaint, mats.scrap, "crane machinery");
+
+  const hook = new THREE.Group();
+  hook.name = `${id}-hook`;
+  hook.position.set(9.4, parts.top, 0);
+  slew.add(hook);
+
+  const reach = 7.0;
+  addMerged(hook, [box(0.07, reach, 0.07, 0, -reach / 2, 0)], mats.steel, "crane cable");
+
+  const loadGroup = new THREE.Group();
+  loadGroup.position.y = -reach;
+  hook.add(loadGroup);
+
+  if (load === "magnet") {
+    addMerged(
+      loadGroup,
+      [box(1.2, 0.8, 1.2, 0, 0, 0), tube(1.05, 0.75, 0.5, 16, 0, -0.8, 0)],
+      mats.scrap,
+      "crane magnet",
+    );
+  } else if (load === "ball") {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), mats.scrap);
+    ball.position.y = -0.9;
+    ball.castShadow = true;
+    loadGroup.add(ball);
+  } else {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.5, 2.4), mats.scrap);
+    crate.position.y = -1.25;
+    crate.rotation.y = lift;
+    crate.castShadow = true;
+    loadGroup.add(crate);
+  }
+
+  parent.add(grp);
+  return { group: grp, slew, swing: hook, hook, load: loadGroup, top: parts.top };
+}
+
+export function buildCranes(scene, field, mats, poly, baseY, motion) {
   const rnd = seeded(1201);
   const spots = [
     new THREE.Vector2(2, 6),
     new THREE.Vector2(-18, 34),
   ];
-  for (const at of spots) {
+  spots.forEach((at, i) => {
     const grp = new THREE.Group();
     grp.position.set(at.x, baseY, at.y);
     grp.rotation.y = rnd() * TAU;
     grp.name = "yard crane";
-    const { steel, paint, top } = craneParts();
-    addMerged(grp, steel, mats.steel, "crane steel");
-    addMerged(grp, paint, mats.scrap, "crane machinery");
+    const rig = addCrane(grp, mats, { id: `yard-crane-${i}`, load: "magnet" });
     scene.add(grp);
 
-    // a baled car swinging from the magnet
-    const magnet = new THREE.Vector3(9.4, top - 8.4, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), grp.rotation.y);
-    field.add({
-      x: at.x + magnet.x,
-      y: baseY + magnet.y - 0.4,
-      z: at.y + magnet.z,
-      yaw: grp.rotation.y + 0.4,
+    // the baled car on the magnet, hanging from a pivot so it can swing
+    const bale = new THREE.Group();
+    bale.name = `bale-swing-${i}`;
+    bale.position.y = -0.95;
+    rig.load.add(bale);
+    field.place(bale, mats, {
+      y: -BALE_H * 1.02,
+      yaw: 0.4,
       roll: 0.12,
       scale: 1.02,
       color: randomPaint(),
     });
-  }
+
+    motion?.addCrane(rig, i * 1.4);
+    motion?.addSwing(bale, i * 2.1);
+  });
 }
 
 /* --------------------------------------------------------- watchtowers */

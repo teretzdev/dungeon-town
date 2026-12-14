@@ -5,6 +5,7 @@ import { buildGround, buildInterior } from "./props.js";
 import { buildMoat, buildBridges, buildGatehouses, buildCranes, buildWatchtowers, buildMounds } from "./stronghold.js";
 import { buildWarMachines } from "./warMachines.js";
 import { makeMaterials } from "./materials.js";
+import { Motion } from "./motion.js";
 
 /**
  * The whole salvage stronghold as one group: moat and banks, the raised pad,
@@ -22,6 +23,7 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
 
   const mats = makeMaterials();
   const field = new BaleField();
+  const motion = new Motion();
 
   buildGround(root, mats, POLY, { size: groundSize, baseY: WALL_BASE });
   buildMoat(root, mats, POLY, WALL_BASE);
@@ -29,16 +31,16 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
   buildRampart(root, field, POLY, GATES, TOWERS, mats, { baseY: WALL_BASE });
   buildGatehouses(root, mats, GATES, POLY, WALL_BASE);
   buildMounds(root, field, mats, POLY, WALL_BASE);
-  buildCranes(root, field, mats, POLY, WALL_BASE);
+  buildCranes(root, field, mats, POLY, WALL_BASE, motion);
   buildWatchtowers(root, mats, POLY, WALL_BASE);
   buildInterior(root, field, POLY, GATES, mats, { baseY: WALL_BASE });
 
   let war = null;
   if (variant === "war") {
-    war = buildWarMachines(root, field, mats, POLY, GATES, TOWERS, WALL_BASE);
+    war = buildWarMachines(root, field, mats, POLY, GATES, TOWERS, WALL_BASE, motion);
   }
 
   field.build(root, mats);
 
-  return { root, mats, field, war };
+  return { root, mats, field, war, motion };
 }

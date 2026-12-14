@@ -60,8 +60,11 @@ export function exportSiteGlb({
   variant = "base",
 } = {}) {
   return new Promise((resolve, reject) => {
-    const { root, field } = buildSite({ groundSize, variant });
+    const { root, field, motion } = buildSite({ groundSize, variant });
     const split = splitInstanceColours(root);
+    // bake the same loop the live scene plays, so the GLB animates anywhere
+    const clip = motion.loopClip();
+    const animations = clip ? [clip] : [];
 
     // a GLB is often opened without an environment map, and a metallic
     // material with nothing to reflect renders black: keep the scrap only
@@ -76,7 +79,10 @@ export function exportSiteGlb({
         }
       }
     });
-    note(`${field.count} bales · ${split} instanced meshes re-packed by colour`);
+    note(
+      `${field.count} bales · ${split} instanced meshes re-packed by colour · ` +
+        `${animations.length ? animations[0].tracks.length : 0} animated channels`,
+    );
     say("exporting…");
 
     new GLTFExporter().parse(
@@ -100,7 +106,7 @@ export function exportSiteGlb({
         note(String(error && error.message ? error.message : error));
         reject(error);
       },
-      { binary: true },
+      { binary: true, animations },
     );
   });
 }

@@ -115,7 +115,7 @@ rim.position.set(centre.x + 120, 56, centre.y - 120);
 scene.add(rim);
 
 // build it
-const { root, field, war } = buildSite({ variant: WAR ? "war" : "base" });
+const { root, field, war, motion } = buildSite({ variant: WAR ? "war" : "base" });
 scene.add(root);
 
 document.getElementById("cars").textContent = field.count.toLocaleString("en-GB");
@@ -173,6 +173,7 @@ window.riverwatch = {
   setView,
   // the same place as a game or map tool can read it
   levelData: buildLevelData(root, { variant: WAR ? "war" : "base" }),
+  motion,
   jump(pos, target) {
     camera.position.copy(pos);
     controls.target.copy(target);
@@ -193,6 +194,7 @@ window.addEventListener("resize", () => {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.5);
+  motion.update(clock.elapsedTime);
   const k = 1 - Math.exp(-dt * 6);
   camera.position.lerp(goalPos, k);
   controls.target.lerp(goalTarget, k);

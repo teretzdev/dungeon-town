@@ -179,6 +179,29 @@ export class BaleField {
     this.count += 1;
   }
 
+  /**
+   * A bale as its own two meshes, tinted like the instanced ones. Used for the
+   * loads on the crane hooks, which have to swing as a group.
+   */
+  place(parent, mats, { x = 0, y = 0, z = 0, yaw = 0, lean = 0, roll = 0, scale = 1, color, variant } = {}) {
+    const v = variant ?? Math.floor(this.rnd() * 3);
+    const jitter = 0.97 + this.rnd() * 0.06;
+    const grp = new THREE.Group();
+    const bodyMat = mats.bale.clone();
+    bodyMat.color = new THREE.Color(color ?? paintAt(this.rnd)).lerp(_primer, 0.22);
+    const body = new THREE.Mesh(this.variants[v].body, bodyMat);
+    const trim = new THREE.Mesh(this.variants[v].trim, mats.trim);
+    body.castShadow = body.receiveShadow = true;
+    trim.receiveShadow = true;
+    grp.add(body, trim);
+    grp.position.set(x, y, z);
+    grp.rotation.set(lean, yaw, roll, "YXZ");
+    grp.scale.set(scale, scale * jitter, scale);
+    parent.add(grp);
+    this.count += 1;
+    return grp;
+  }
+
   build(parent, mats) {
     const meshes = [];
     this.variants.forEach((geo, i) => {
