@@ -7,6 +7,8 @@ import {
   insidePoly,
   closestOnPath,
 } from "../src/mapWall.js";
+import { rideLayout } from "../src/rides.js";
+import { wreckLayout } from "../src/wrecks.js";
 import {
   RING,
   SECTIONS,
@@ -18,6 +20,12 @@ import {
   sectionClearance,
   portalOf,
   reservedCircles,
+  isFree,
+  openGround,
+  CARNIVAL,
+  BIG_RIDES,
+  COOL,
+  HELTER_ROUTE,
 } from "../src/plan.js";
 
 /** The yard helpers take 2D points, where z is y. */
@@ -122,6 +130,108 @@ test("the crooked alley to the sump stays on the pad", () => {
       const z = a.z + (b.z - a.z) * t;
       assert.equal(insidePoly(flat({ x, z }), POLY), true, `the alley leaves the yard near ${x.toFixed(1)},${z.toFixed(1)}`);
       assert.ok(distToEdge(flat({ x, z }), POLY) > 2.2, "the alley runs too close to the wall");
+    }
+  }
+});
+
+test("the carnival stands clear of the bowl, the plots and the walls", () => {
+  const circles = reservedCircles();
+  for (const t of CARNIVAL.tents) {
+    assert.equal(insidePoly(flat(t), POLY), true, `${t.id} is outside the wall`);
+    assert.ok(distToEdge(flat(t), POLY) > t.r + 3, `${t.id} has only ${distToEdge(flat(t), POLY).toFixed(1)} m to the wall`);
+    assert.ok(isFree(t.x, t.z, circles, t.r), `${t.id} stands on something else`);
+    assert.ok(
+      Math.hypot(t.x - RING.x, t.z - RING.z) > RING.rOuter + t.r,
+      `${t.id} reaches the bowl`,
+    );
+    for (const o of CARNIVAL.tents) {
+      if (o.id === t.id) continue;
+      assert.ok(
+        Math.hypot(t.x - o.x, t.z - o.z) > t.r + o.r + 1,
+        `${t.id} closes on ${o.id}`,
+      );
+    }
+  }
+  // the fake fronts, the klown mouth and the signs are thin, so they only need
+  // room off the wall and off the bowl
+  for (const item of [...CARNIVAL.walls, CARNIVAL.mouth, ...CARNIVAL.signs]) {
+    assert.equal(insidePoly(flat(item), POLY), true, `${item.id} is outside the wall`);
+    assert.ok(distToEdge(flat(item), POLY) > 6, `${item.id} is too close to the wall`);
+    assert.ok(
+      Math.hypot(item.x - RING.x, item.z - RING.z) > RING.rOuter + 2,
+      `${item.id} stands on the bowl`,
+    );
+  }
+});
+
+test("the helter-skelter line runs round the walkway, downhill", () => {
+  const r = HELTER_ROUTE;
+  // the board keeps to the ring walkway, clear of the tiers and the plots
+  assert.ok(r.radius > RING.rConcourse && r.radius < RING.rOuter, "the line leaves the walkway");
+  assert.ok(r.top > r.bottom, "the line does not run downhill");
+  assert.ok(r.top < 10.4, "the line starts above the tower");
+  for (const s of r.stops) {
+    assert.ok(s.at > 0 && s.at < 1, `${s.id} is not on the lap`);
+  }
+  for (let i = 1; i < r.stops.length; i++) {
+    assert.ok(r.stops[i].at > r.stops[i - 1].at, "the stops are out of order");
+  }
+});
+
+test("the cartoon corner stands on free ground", () => {
+  const w = COOL.wall;
+  assert.equal(openGround(w.x, w.z, w.r), true, "the painted city front has no room");
+  for (const d of COOL.doodles) {
+    assert.equal(openGround(d.x, d.z, d.r), true, `${d.id} has no room where it stands`);
+    assert.ok(
+      Math.hypot(d.x - w.x, d.z - w.z) > d.r + w.r,
+      `${d.id} crowds the city front`,
+    );
+    for (const o of BIG_RIDES) {
+      assert.ok(Math.hypot(d.x - o.x, d.z - o.z) > d.r + o.r, `${d.id} crowds the ${o.id}`);
+    }
+  }
+});
+
+test("the three big rides stand on free ground, clear of each other", () => {
+  for (const r of BIG_RIDES) {
+    assert.equal(openGround(r.x, r.z, r.r), true, `${r.id} has no room where it stands`);
+    for (const o of BIG_RIDES) {
+      if (o.id === r.id) continue;
+      assert.ok(
+        Math.hypot(r.x - o.x, r.z - o.z) > r.r + o.r + 2,
+        `${r.id} closes on ${o.id}`,
+      );
+    }
+    // close enough to the bowl that the crowd on the walkway can see it
+    assert.ok(
+      Math.hypot(r.x - RING.x, r.z - RING.z) < RING.rMid + 22,
+      `${r.id} stands too far out to be seen from the walkway`,
+    );
+  }
+});
+
+test("the carnival rides stand clear of everything", () => {
+  const items = rideLayout();
+  assert.ok(items.length > 45, "the rides layout is too thin");
+  for (const it of items) {
+    if (it.kind === "arch") continue; // an arch spans a road on purpose
+    assert.equal(openGround(it.x, it.z, it.r - 0.2), true, `${it.kind} at ${it.x},${it.z} stands on something`);
+  }
+});
+
+test("the wreck belt stands clear of the grounds and the rides", () => {
+  const rides = rideLayout();
+  const belt = wreckLayout(31337, rides);
+  const circles = reservedCircles();
+  assert.ok(belt.length > 60, "the wreck belt is too thin");
+  for (const it of belt) {
+    assert.equal(openGround(it.x, it.z, it.r - 0.2), true, `a ${it.kind} at ${it.x},${it.z} stands on something`);
+    for (const other of rides) {
+      assert.ok(
+        Math.hypot(it.x - other.x, it.z - other.z) > it.r + other.r - 0.5,
+        `a ${it.kind} at ${it.x},${it.z} sits on a ${other.kind}`,
+      );
     }
   }
 });

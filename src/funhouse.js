@@ -82,6 +82,10 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   const portals = SECTIONS.map((s) => portalOf(s)).concat([
     { id: "avenue", angle: NORTH_DOOR.angle, at: ringPoint(NORTH_DOOR.angle) },
   ]);
+  // the bays over the funhouse run are the blacklight corridor: they take dark
+  // board and a dark roof, so the paint on them is the only bright thing there
+  const nightAngle = portalOf(section("funhouse")).angle;
+  const isNight = (a) => Math.abs(((a - nightAngle + Math.PI * 3) % TAU) - Math.PI) > Math.PI - 0.46;
   const nearPortal = (a, degrees) =>
     portals.some((p) => {
       let d = Math.abs(((a - p.angle + Math.PI * 3) % TAU) - Math.PI);
@@ -108,20 +112,29 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
     const hIn = 2.35 + rnd() * 0.5;
     const hOut = 2.75 + rnd() * 0.55;
     const lean = (rnd() - 0.5) * 0.5;
-    put(candy(i), post(V(inner.x, 0, inner.z), V(inner.x + lean * 0.3, hIn, inner.z + lean * 0.1), 0.17));
+    const night = isNight(a);
+    put(night ? mats.steel : candy(i), post(V(inner.x, 0, inner.z), V(inner.x + lean * 0.3, hIn, inner.z + lean * 0.1), 0.17));
     put(
       mats.steel,
       post(V(outer.x, 0, outer.z), V(outer.x - lean * 0.45, hOut, outer.z - lean * 0.2), 0.14),
     );
 
     // the roof: one wide sheet pitched from the high outer post to the low inner
-    const roof = rnd() < 0.55 ? mats.candy : rnd() < 0.45 ? mats.canvas : candy(i + 1);
+    const roof = night
+      ? i % 2
+        ? mats.nightStripe
+        : mats.nightStripePale
+      : rnd() < 0.55
+        ? mats.candy
+        : rnd() < 0.45
+          ? mats.canvas
+          : candy(i + 1);
     put(roof, strut(V(inner.x, hIn, inner.z), V(outer.x, hOut, outer.z), Math.max(2.6, b * 0 + 3.05), 0.08));
 
-    // a blue collar of canvas hanging off the outer edge
+    // a collar of canvas hanging off the outer edge
     const val = box(0.06, 0.55 + rnd() * 0.3, 3.0, outer.x, hOut - 0.42, outer.z);
     val.applyMatrix4(new THREE.Matrix4().makeRotationY(-(a + Math.PI / 2)));
-    put(candy(i + 2), val);
+    put(night ? mats.nightCanvas : candy(i + 2), val);
 
     // bulbs under the eaves, and a mirror now and then
     bulb(outer.x * 0.5 + inner.x * 0.5, Math.min(hIn, hOut) - 0.18, outer.z * 0.5 + inner.z * 0.5);
@@ -223,6 +236,9 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   for (const s of SECTIONS) {
     if (s.link === "alley") continue;
     const portal = portalOf(s);
+    // the funhouse run is the blacklight corridor, so its frames and roofs are
+    // dark board: only the paint on them is bright
+    const night = s.id === "funhouse";
     const to = portal.door;
     const from = portal.at;
     const len = Math.hypot(to.x - from.x, to.z - from.z);
@@ -238,7 +254,7 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
       const h = 2.3 + rnd() * 0.35;
       for (const k of [-1, 1]) {
         put(
-          candy(i + 2),
+          night ? mats.steel : candy(i + 2),
           post(
             V(p0.x + side.x * k * 1.35, 0, p0.z + side.z * k * 1.35),
             V(p0.x + side.x * k * 1.15, h + (k > 0 ? 0.2 : 0), p0.z + side.z * k * 1.15),
@@ -247,7 +263,7 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
         );
       }
       put(
-        rnd() < 0.5 ? mats.candy : candy(i + 3),
+        night ? (i % 2 ? mats.nightStripe : mats.nightStripePale) : rnd() < 0.5 ? mats.candy : candy(i + 3),
         strut(
           V(p0.x + side.x * 1.35, h, p0.z + side.z * 1.35),
           V(p1.x + side.x * 1.15, h - 0.25, p1.z + side.z * 1.15),
@@ -361,21 +377,22 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   house.name = "crooked house";
   root.add(house);
 
-  // deck, laid out in harlequin diamonds with a candy-striped edge
-  put(mats.harlequin, box(8.8, 0.28, 14.4, 0, 0.14, 0));
+  // deck, laid out in black harlequin with neon checks and a candy edge
+  put(mats.darkHarlequin, box(8.8, 0.28, 14.4, 0, 0.14, 0));
   for (let i = 0; i < 12; i++) {
     const z = -6.6 + i * 1.2;
     put(candy(i), box(0.5, 0.12, 1.1, 4.35, 0.3 + (rnd() - 0.5) * 0.06, z, (rnd() - 0.5) * 0.14));
   }
 
-  // the shell: candy-striped board, and every wall leans its own way
-  put(mats.candy, box(0.3, 5.3, 14.0, -4.2, 2.65, 0, 0, 0, 0.07));
-  put(mats.candy, box(8.4, 5.0, 0.3, 0, 2.5, -6.9, 0, 0, -0.09));
-  put(mats.candy, box(8.4, 5.05, 0.3, 0, 2.55, 6.9, 0, 0, 0.11));
+  // the shell: black board with neon checks, and every wall leans its own way,
+  // so the house reads as a blacklit shack and not as bright candy in the sun
+  put(mats.darkHarlequin, box(0.3, 5.3, 14.0, -4.2, 2.65, 0, 0, 0, 0.07));
+  put(mats.darkHarlequin, box(8.4, 5.0, 0.3, 0, 2.5, -6.9, 0, 0, -0.09));
+  put(mats.darkHarlequin, box(8.4, 5.05, 0.3, 0, 2.55, 6.9, 0, 0, 0.11));
   // the front is a taller fairground board in harlequin checks, split either
   // side of the door, so the clown face has somewhere to sit
-  put(mats.harlequin, box(0.3, 6.3, 4.6, 4.15, 3.15, -4.5, 0, 0, -0.05));
-  put(mats.harlequin, box(0.3, 6.4, 4.6, 4.15, 3.2, 4.5, 0, 0, 0.06));
+  put(mats.darkHarlequin, box(0.3, 6.3, 4.6, 4.15, 3.15, -4.5, 0, 0, -0.05));
+  put(mats.darkHarlequin, box(0.3, 6.4, 4.6, 4.15, 3.2, 4.5, 0, 0, 0.06));
   put(cream, box(0.34, 0.4, 4.9, 4.2, 5.05, 0, 0, 0, 0.03));
   // wonky doorframe, kicked out of square
   put(candy(1), box(0.2, 4.6, 0.22, 4.3, 2.3, -2.2, 0, 0, 0.09));
@@ -387,7 +404,7 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   for (let i = 0; i < 12; i++) {
     const g = new THREE.ConeGeometry(5.2, 2.5, 1, 1, true, (i / 12) * TAU, TAU / 12);
     g.translate(-0.4, 6.45, 0);
-    put(i % 2 ? candy(i) : cream, g);
+    put(i % 2 ? mats.nightStripe : mats.nightStripePale, g);
   }
   // a sagging tarp over the back corner, and a scrap patch on the stripe
   put(mats.cloth, box(0.05, 1.2, 2.4, -4.15, 3.6, -5.2, 0, 0.1, 0.12));
@@ -443,13 +460,13 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   // the tower, three wonky storeys and a striped cap
   const towerX = 1.9;
   const towerZ = -5.4;
-  put(mats.harlequin, box(3.2, 3.0, 3.0, towerX, 1.5, towerZ, 0.05, 0, 0.05));
+  put(mats.darkHarlequin, box(3.2, 3.0, 3.0, towerX, 1.5, towerZ, 0.05, 0, 0.05));
   put(candy(1), box(2.8, 2.6, 2.6, towerX + 0.15, 4.3, towerZ + 0.1, -0.07, 0, -0.09));
-  put(mats.harlequin, box(2.4, 2.2, 2.2, towerX - 0.1, 6.7, towerZ - 0.05, 0.09, 0, 0.12));
+  put(mats.darkHarlequin, box(2.4, 2.2, 2.2, towerX - 0.1, 6.7, towerZ - 0.05, 0.09, 0, 0.12));
   for (let i = 0; i < 8; i++) {
     const cap = new THREE.ConeGeometry(2.0, 1.5, 1, 1, true, (i / 8) * TAU, TAU / 8);
     cap.translate(towerX - 0.05, 8.55, towerZ);
-    put(i % 2 ? candy(i) : cream, cap);
+    put(i % 2 ? mats.nightStripe : mats.nightStripePale, cap);
   }
   put(mats.steel, box(0.09, 2.6, 0.09, towerX - 0.05, 9.9, towerZ));
   const flag = box(1.7, 0.9, 0.03, towerX + 0.8, 10.7, towerZ);

@@ -686,6 +686,1126 @@ export function spookyTexture(seed = 23) {
   return finish(canvas, 1);
 }
 
+/**
+ * A klown poster: a huge pale face on a black ground, with a tall striped hat,
+ * small black eyes and a wide dark-red grin full of big teeth, lit by rays of
+ * UV paint. Painted for blacklight, so it is used unlit.
+ */
+export function klownTexture(seed = 29) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const cx = S / 2;
+  const cy = S * 0.56;
+  const neon = ["#ff2fb4", "#22e6ff", "#9dff3d", "#ffb02e", "#b46bff"];
+
+  g.fillStyle = "#08030f";
+  g.fillRect(0, 0, S, S);
+
+  // rays of paint out from behind the head
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    g.strokeStyle = neon[i % neon.length];
+    g.globalAlpha = 0.16 + rnd() * 0.2;
+    g.lineWidth = 6 + rnd() * 16;
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * 70, cy + Math.sin(a) * 70);
+    g.lineTo(cx + Math.cos(a) * 320, cy + Math.sin(a) * 320);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  // the hat: a tall cone of stripes, leaning a little
+  g.save();
+  g.translate(cx + 10, cy - 150);
+  g.rotate(0.12);
+  for (let i = 0; i < 7; i++) {
+    g.fillStyle = i % 2 ? "#d8cbb0" : "#5a0f1e";
+    g.beginPath();
+    g.moveTo(-96 + i * 27, 0);
+    g.lineTo(-96 + (i + 1) * 27, 0);
+    g.lineTo(-14 + (i + 1) * 4, -230);
+    g.lineTo(-14 + i * 4, -230);
+    g.fill();
+  }
+  g.fillStyle = "#ff2fb4";
+  g.beginPath();
+  g.arc(-10, -236, 16, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
+  // the face: a long pale oval with a heavy jaw
+  g.fillStyle = "#e9e2f2";
+  g.beginPath();
+  g.ellipse(cx, cy, 132, 168, 0, 0, Math.PI * 2);
+  g.fill();
+  const shade = g.createRadialGradient(cx, cy - 40, 30, cx, cy, 180);
+  shade.addColorStop(0, "rgba(180, 107, 255, 0)");
+  shade.addColorStop(1, "rgba(40, 10, 70, 0.55)");
+  g.fillStyle = shade;
+  g.beginPath();
+  g.ellipse(cx, cy, 132, 168, 0, 0, Math.PI * 2);
+  g.fill();
+
+  // small black eyes with a green pin of light
+  for (const sd of [-1, 1]) {
+    g.fillStyle = "#05020a";
+    g.beginPath();
+    g.ellipse(cx + sd * 52, cy - 34, 26, 34, sd * 0.2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#9dff3d";
+    g.beginPath();
+    g.arc(cx + sd * 52 + sd * 4, cy - 30, 7, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // the grin: a wide dark-red mouth, then big square teeth
+  g.fillStyle = "#3d0713";
+  g.beginPath();
+  g.moveTo(cx - 116, cy + 44);
+  g.quadraticCurveTo(cx, cy + 186, cx + 116, cy + 44);
+  g.quadraticCurveTo(cx, cy + 96, cx - 116, cy + 44);
+  g.fill();
+  g.strokeStyle = "#ff2fb4";
+  g.lineWidth = 6;
+  g.stroke();
+  g.fillStyle = "#f6f0ff";
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    const x0 = cx - 100 + t * 200;
+    const drop = Math.sin(t * Math.PI) * 52;
+    g.beginPath();
+    g.moveTo(x0 - 12, cy + 52);
+    g.lineTo(x0 + 12, cy + 52);
+    g.lineTo(x0, cy + 74 + drop);
+    g.fill();
+  }
+
+  // paint running off the jaw, and stars over the board
+  for (let i = 0; i < 16; i++) {
+    const x = cx - 110 + rnd() * 220;
+    g.strokeStyle = neon[i % neon.length];
+    g.globalAlpha = 0.5;
+    g.lineWidth = 2 + rnd() * 3;
+    g.beginPath();
+    g.moveTo(x, cy + 120);
+    g.lineTo(x + (rnd() - 0.5) * 8, cy + 160 + rnd() * 70);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = neon[Math.floor(rnd() * neon.length)];
+    g.globalAlpha = 0.35 + rnd() * 0.5;
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 0.9 + rnd() * 2.2, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  return finish(canvas, 1);
+}
+
+/**
+ * Klown costume cloth: bold vertical stripes in deep red, bone and violet,
+ * grubby and stitched. Dark enough that a suit reads as black under a
+ * blacklight, with only the paint on it bright.
+ */
+export function klownSuitTexture(seed = 31) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const band = 42;
+  const colours = ["#4a0c1a", "#c9bda4", "#2a1038", "#6d1226", "#1a0c24"];
+
+  for (let i = 0; i < S / band + 1; i++) {
+    g.fillStyle = colours[i % colours.length];
+    g.fillRect(i * band, 0, band, S);
+  }
+
+  // weave and grime
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.09)";
+    g.fillRect(rnd() * S, rnd() * S, 1, 1);
+  }
+  for (let i = 0; i < 22; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 10 + rnd() * 40;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, "rgba(18, 10, 8, 0.4)");
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  // stitches down a seam
+  g.strokeStyle = "rgba(240, 232, 214, 0.5)";
+  g.lineWidth = 2;
+  for (let y = 0; y < S; y += 18) {
+    g.beginPath();
+    g.moveTo(S * 0.5 - 6, y);
+    g.lineTo(S * 0.5 + 6, y + 9);
+    g.stroke();
+  }
+
+  return finish(canvas, 1);
+}
+
+/**
+ * A cotton-candy cocoon: pink and violet spun sugar over a dark ground, with
+ * a few dark strands. Unlit, so a cocoon glows in the dark like the ones in
+ * the film.
+ */
+export function cocoonTexture(seed = 37) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(256);
+  const S = 256;
+  const pinks = ["#ff8fd0", "#ffc2e8", "#d06bff", "#ff5fb0", "#b46bff"];
+
+  g.fillStyle = "#1a0a1e";
+  g.fillRect(0, 0, S, S);
+
+  // spun sugar: many soft arcs of pink over each other
+  for (let i = 0; i < 220; i++) {
+    g.strokeStyle = pinks[Math.floor(rnd() * pinks.length)];
+    g.globalAlpha = 0.12 + rnd() * 0.3;
+    g.lineWidth = 1 + rnd() * 5;
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 8 + rnd() * 46;
+    const a0 = rnd() * Math.PI * 2;
+    g.beginPath();
+    g.arc(x, y, r, a0, a0 + 1.2 + rnd() * 2.4);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  // a few dark strands through the sugar
+  for (let i = 0; i < 26; i++) {
+    g.strokeStyle = "rgba(20, 8, 24, 0.5)";
+    g.lineWidth = 1 + rnd() * 2;
+    const x = rnd() * S;
+    const y = rnd() * S;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + (rnd() - 0.5) * 60, y + 20, x + (rnd() - 0.5) * 90, y + 40 + rnd() * 40);
+    g.stroke();
+  }
+
+  return finish(canvas, 1);
+}
+
+/**
+ * Black harlequin: the Crooked House front repainted for blacklight. A near
+ * black ground with diamonds drawn in neon paint, so the house reads as dark
+ * board with glowing checks instead of bright candy.
+ */
+export function darkHarlequinTexture(seed = 41) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const cell = 128;
+
+  g.fillStyle = "#0a0514";
+  g.fillRect(0, 0, S, S);
+
+  for (let row = 0; row < S / cell + 2; row++) {
+    for (let col = 0; col < S / cell + 2; col++) {
+      const cx = col * cell + (row % 2 ? cell / 2 : 0);
+      const cy = row * (cell / 2);
+      const lit = (row + col) % 2 === 0;
+      g.fillStyle = lit ? "rgba(70, 20, 110, 0.55)" : "rgba(16, 8, 30, 0.9)";
+      g.beginPath();
+      g.moveTo(cx, cy - cell / 2);
+      g.lineTo(cx + cell / 2, cy);
+      g.lineTo(cx, cy + cell / 2);
+      g.lineTo(cx - cell / 2, cy);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = lit ? "#ff2fb4" : "#22e6ff";
+      g.globalAlpha = 0.75;
+      g.lineWidth = 3;
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+  }
+
+  // paint thrown over the checks, and a few drips
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = ["#ff2fb4", "#22e6ff", "#9dff3d", "#b46bff"][i % 4];
+    g.globalAlpha = 0.1 + rnd() * 0.16;
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 12 + rnd() * 60, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  return finish(canvas, 1);
+}
+
+/**
+ * Neon tent cloth: bold stripes of magenta, cyan, lime and violet on near
+ * black, with a bright pin line down every edge. Used on the big carnival
+ * tents, so they read as a painted show tent and not as canvas.
+ */
+export function neonTentTexture(seed = 43) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const band = 58;
+  const colours = ["#ff2fb4", "#150f22", "#22e6ff", "#2a0a3d", "#9dff3d", "#150f22", "#b46bff"];
+
+  for (let i = 0; i < S / band + 1; i++) {
+    g.fillStyle = colours[i % colours.length];
+    g.fillRect(i * band, 0, band, S);
+  }
+  // pin lines down the stripe edges
+  for (let i = 0; i < S / band + 1; i++) {
+    g.fillStyle = i % 2 ? "rgba(255, 120, 220, 0.55)" : "rgba(120, 240, 255, 0.4)";
+    g.fillRect(i * band, 0, 3, S);
+  }
+  // weave, grime and a few patches of bolt-on sheet
+  for (let i = 0; i < 7000; i++) {
+    g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.08)";
+    g.fillRect(rnd() * S, rnd() * S, 1, 1);
+  }
+  for (let i = 0; i < 12; i++) {
+    g.fillStyle = "rgba(26, 22, 34, 0.7)";
+    g.fillRect(rnd() * S, rnd() * S, 20 + rnd() * 60, 16 + rnd() * 40);
+  }
+  return finish(canvas, 1);
+}
+
+/**
+ * A blacklight sign: big painted lettering with a bright rim on a black board,
+ * and a simple icon beside it. Unlit in the scene, so it glows in the dark.
+ */
+export function signTexture({
+  title = "FUNHOUSE",
+  sub = "",
+  colour = "#ff2fb4",
+  icon = "arrow",
+  seed = 51,
+  wide = true,
+} = {}) {
+  const rnd = seeded(seed);
+  const W = 512;
+  const H = wide ? 256 : 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext("2d");
+
+  g.fillStyle = "#08030f";
+  g.fillRect(0, 0, W, H);
+
+  // a rim of paint round the board
+  g.strokeStyle = colour;
+  g.lineWidth = 8;
+  g.strokeRect(10, 10, W - 20, H - 20);
+  g.globalAlpha = 0.25;
+  g.lineWidth = 22;
+  g.strokeRect(10, 10, W - 20, H - 20);
+  g.globalAlpha = 1;
+
+  // the icon, drawn left of the words
+  const ix = wide ? 96 : W / 2;
+  const iy = wide ? H / 2 : 116;
+  g.strokeStyle = colour;
+  g.fillStyle = colour;
+  g.lineWidth = 10;
+  g.lineJoin = "round";
+  if (icon === "arrow") {
+    for (let k = 0; k < 2; k++) {
+      g.beginPath();
+      g.moveTo(ix - 46 + k * 44, iy - 44);
+      g.lineTo(ix + k * 44, iy);
+      g.lineTo(ix - 46 + k * 44, iy + 44);
+      g.stroke();
+    }
+  } else if (icon === "skull") {
+    g.beginPath();
+    g.ellipse(ix, iy - 10, 42, 46, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(ix - 26, iy + 26, 52, 30);
+    g.fillStyle = "#08030f";
+    for (const sd of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(ix + sd * 17, iy - 12, 12, 15, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.beginPath();
+    g.moveTo(ix, iy + 6);
+    g.lineTo(ix - 8, iy + 22);
+    g.lineTo(ix + 8, iy + 22);
+    g.fill();
+  } else if (icon === "eye") {
+    g.beginPath();
+    g.moveTo(ix - 52, iy);
+    g.quadraticCurveTo(ix, iy - 52, ix + 52, iy);
+    g.quadraticCurveTo(ix, iy + 52, ix - 52, iy);
+    g.stroke();
+    g.beginPath();
+    g.arc(ix, iy, 18, 0, Math.PI * 2);
+    g.fill();
+  } else if (icon === "hatchet") {
+    g.lineWidth = 14;
+    g.beginPath();
+    g.moveTo(ix - 30, iy + 56);
+    g.lineTo(ix + 18, iy - 52);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(ix + 14, iy - 60);
+    g.lineTo(ix + 62, iy - 30);
+    g.lineTo(ix + 18, iy - 8);
+    g.closePath();
+    g.fill();
+  }
+
+  // the words, glow first then the solid face. Long names shrink to fit, so a
+  // name like HELTER SKELTER is never cut off at the edge of the board.
+  const fit = wide ? 108 : 96;
+  const tx = wide ? W / 2 + 40 : W / 2;
+  const room = wide ? W - 300 : W - 56;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  let size = fit;
+  g.font = `900 ${size}px Impact, "Arial Black", sans-serif`;
+  while (size > 30 && g.measureText(title).width > room) {
+    size -= 4;
+    g.font = `900 ${size}px Impact, "Arial Black", sans-serif`;
+  }
+  g.shadowColor = colour;
+  g.shadowBlur = 34;
+  g.fillStyle = "#f7ecff";
+  g.fillText(title, tx, wide ? (sub ? H * 0.44 : H * 0.52) : H * 0.52);
+  g.shadowBlur = 0;
+  g.lineWidth = 3;
+  g.strokeStyle = colour;
+  g.strokeText(title, tx, wide ? (sub ? H * 0.44 : H * 0.52) : H * 0.52);
+
+  if (sub) {
+    g.font = `700 ${wide ? 40 : 34}px Impact, "Arial Black", sans-serif`;
+    g.fillStyle = colour;
+    g.fillText(sub, tx, wide ? H * 0.76 : H * 0.72);
+  }
+
+  // drips and stars over the board
+  for (let i = 0; i < 18; i++) {
+    g.strokeStyle = colour;
+    g.globalAlpha = 0.45;
+    g.lineWidth = 2 + rnd() * 2;
+    const x = rnd() * W;
+    g.beginPath();
+    g.moveTo(x, H - 24);
+    g.lineTo(x + (rnd() - 0.5) * 5, H - 24 - 10 - rnd() * 26);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 50; i++) {
+    g.fillStyle = colour;
+    g.globalAlpha = 0.3 + rnd() * 0.45;
+    g.beginPath();
+    g.arc(rnd() * W, rnd() * H, 0.8 + rnd() * 2, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  return finish(canvas, 1);
+}
+
+/**
+ * A fake front: painted board with neon windows, a door and a jagged skyline
+ * painted on. Made for the free-standing walls of the carnival street.
+ */
+export function facadeTexture(seed = 57) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const neon = ["#ff2fb4", "#22e6ff", "#9dff3d", "#ffb02e", "#b46bff"];
+
+  // weathered vertical boards under a dark wash
+  g.fillStyle = "#1b1124";
+  g.fillRect(0, 0, S, S);
+  for (let x = 0; x < S; x += 36) {
+    const v = 26 + Math.floor(rnd() * 26);
+    g.fillStyle = `rgb(${v + 22}, ${v + 8}, ${v + 34})`;
+    g.fillRect(x + 1, 0, 34, S);
+    g.fillStyle = "rgba(10, 6, 16, 0.6)";
+    g.fillRect(x, 0, 2, S);
+  }
+
+  // painted bands across the front
+  for (const [y, h, c] of [
+    [40, 26, "#ff2fb4"],
+    [S * 0.44, 18, "#22e6ff"],
+    [S - 70, 30, "#9dff3d"],
+  ]) {
+    g.fillStyle = c;
+    g.globalAlpha = 0.7;
+    g.fillRect(0, y, S, h);
+    g.globalAlpha = 1;
+  }
+
+  // windows and a door, drawn in paint with a bright edge
+  for (const [x, y, w, hgt, c] of [
+    [64, 120, 92, 120, "#22e6ff"],
+    [206, 120, 92, 120, "#ff2fb4"],
+    [348, 120, 100, 120, "#b46bff"],
+    [206, 320, 100, 180, "#9dff3d"],
+  ]) {
+    g.fillStyle = "#07030d";
+    g.fillRect(x, y, w, hgt);
+    g.strokeStyle = c;
+    g.lineWidth = 6;
+    g.strokeRect(x, y, w, hgt);
+    g.globalAlpha = 0.35;
+    g.lineWidth = 16;
+    g.strokeRect(x, y, w, hgt);
+    g.globalAlpha = 1;
+  }
+
+  // grime, drips and a few stars
+  for (let i = 0; i < 60; i++) {
+    g.fillStyle = neon[Math.floor(rnd() * neon.length)];
+    g.globalAlpha = 0.05 + rnd() * 0.1;
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 10 + rnd() * 50, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = "rgba(214, 240, 255, 0.35)";
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 0.7 + rnd() * 1.8, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  return finish(canvas, 1);
+}
+
+/**
+ * Rust: painted sheet that has given up. Flaking paint, bare rust, weld beads
+ * and dark pits, for the wreck belt.
+ */
+export function rustTexture(seed = 71) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+
+  g.fillStyle = "#6b4a34";
+  g.fillRect(0, 0, S, S);
+
+  const rusts = ["#8a4a22", "#a35a2a", "#5e3a20", "#7a3a1c", "#93472a"];
+  for (let i = 0; i < 160; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 16 + rnd() * 90;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, rusts[i % rusts.length]);
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.globalAlpha = 0.2 + rnd() * 0.35;
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  // flaking paint islands, down to grey primer
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const w = 20 + rnd() * 70;
+    const h = 14 + rnd() * 40;
+    g.fillStyle = rnd() < 0.5 ? "rgba(126, 132, 128, 0.75)" : "rgba(74, 84, 92, 0.7)";
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 5; k++) g.lineTo(x + Math.cos(k) * w * (0.4 + rnd() * 0.6), y + Math.sin(k * 1.7) * h * (0.4 + rnd() * 0.6));
+    g.closePath();
+    g.fill();
+  }
+
+  // weld beads running across the sheet
+  for (let i = 0; i < 7; i++) {
+    const y = rnd() * S;
+    g.strokeStyle = "rgba(46, 40, 36, 0.75)";
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(0, y);
+    for (let x = 0; x <= S; x += 12) g.lineTo(x, y + Math.sin(x * 0.4) * 3);
+    g.stroke();
+    g.strokeStyle = "rgba(190, 180, 168, 0.35)";
+    g.lineWidth = 2;
+    for (let x = 0; x < S; x += 10) {
+      g.beginPath();
+      g.arc(x + rnd() * 4, y + Math.sin(x * 0.4) * 3, 2.2, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  // pits, streaks and scratches
+  for (let i = 0; i < 9000; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 0.4 + rnd() * 1.6;
+    g.fillStyle = rnd() < 0.6 ? "rgba(28, 22, 18, 0.28)" : "rgba(222, 200, 178, 0.18)";
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const len = 20 + rnd() * 90;
+    const grd = g.createLinearGradient(x, y, x, y + len);
+    grd.addColorStop(0, "rgba(58, 32, 18, 0.5)");
+    grd.addColorStop(1, "rgba(58, 32, 18, 0)");
+    g.strokeStyle = grd;
+    g.lineWidth = 1 + rnd() * 4;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (rnd() - 0.5) * 8, y + len);
+    g.stroke();
+  }
+
+  return finish(canvas, 1);
+}
+
+/**
+ * Bolted armour plate: galvanised sheet with rivets, weld seams and stencil
+ * marks, for the buggies and tankers that are still on their wheels.
+ */
+export function armourTexture(seed = 73) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+
+  g.fillStyle = "#7e847e";
+  g.fillRect(0, 0, S, S);
+  // panels
+  for (let i = 0; i < 10; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    g.fillStyle = `rgba(${70 + rnd() * 50}, ${74 + rnd() * 50}, ${72 + rnd() * 48}, 0.45)`;
+    g.fillRect(x, y, 60 + rnd() * 140, 50 + rnd() * 120);
+  }
+  // rivets round every panel edge
+  for (let x = 12; x < S; x += 34) {
+    for (let y = 12; y < S; y += 34) {
+      g.fillStyle = "rgba(46, 50, 50, 0.65)";
+      g.beginPath();
+      g.arc(x + rnd() * 3, y + rnd() * 3, 3.4, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "rgba(200, 206, 202, 0.3)";
+      g.beginPath();
+      g.arc(x - 1, y - 1, 1.4, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // weld seams
+  for (let i = 0; i < 4; i++) {
+    const x = rnd() * S;
+    g.strokeStyle = "rgba(40, 40, 38, 0.7)";
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(x, 0);
+    for (let y = 0; y <= S; y += 14) g.lineTo(x + Math.sin(y * 0.3) * 4, y);
+    g.stroke();
+  }
+  // stencil marks: a hatchet and a skull, faded white
+  g.globalAlpha = 0.65;
+  g.fillStyle = "#e8e4dc";
+  g.save();
+  g.translate(S * 0.7, S * 0.3);
+  g.rotate(-0.3);
+  g.fillRect(-6, -60, 12, 110);
+  g.beginPath();
+  g.moveTo(6, -66);
+  g.lineTo(66, -40);
+  g.lineTo(10, -12);
+  g.closePath();
+  g.fill();
+  g.restore();
+  g.save();
+  g.translate(S * 0.3, S * 0.68);
+  g.beginPath();
+  g.ellipse(0, 0, 26, 30, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillRect(-14, 24, 28, 20);
+  g.fillStyle = "#7e847e";
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(sd * 10, -4, 7, 9, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+  g.globalAlpha = 1;
+  // rust streaks and scratches
+  for (let i = 0; i < 50; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    g.strokeStyle = "rgba(120, 74, 44, 0.35)";
+    g.lineWidth = 1 + rnd() * 2.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (rnd() - 0.5) * 6, y + 20 + rnd() * 70);
+    g.stroke();
+  }
+
+  return finish(canvas, 1);
+}
+
+/**
+ * A wall of pasted posters, torn and rained on: layer after layer of show bills
+ * in neon paint. For the fake fronts and the ticket booths.
+ */
+export function posterTexture(seed = 77) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const neon = ["#ff2fb4", "#22e6ff", "#9dff3d", "#ffb02e", "#b46bff"];
+
+  g.fillStyle = "#140d1c";
+  g.fillRect(0, 0, S, S);
+
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const w = 60 + rnd() * 130;
+    const h = 90 + rnd() * 160;
+    const c = neon[i % neon.length];
+    g.save();
+    g.translate(x, y);
+    g.rotate((rnd() - 0.5) * 0.3);
+    g.fillStyle = "rgba(12, 8, 18, 0.92)";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = c;
+    g.lineWidth = 4;
+    g.strokeRect(4, 4, w - 8, h - 8);
+    // a painted face or ring, and lines of bill text
+    g.globalAlpha = 0.85;
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(w / 2, h * 0.34, Math.min(w, h) * 0.2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#140d1c";
+    for (const sd of [-1, 1]) {
+      g.beginPath();
+      g.arc(w / 2 + sd * w * 0.08, h * 0.31, Math.min(w, h) * 0.05, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = c;
+    for (let k = 0; k < 4; k++) {
+      g.globalAlpha = 0.5 + rnd() * 0.4;
+      g.fillRect(w * 0.14, h * 0.62 + k * 12, w * (0.3 + rnd() * 0.5), 5);
+    }
+    // a torn corner
+    g.globalAlpha = 1;
+    g.fillStyle = "rgba(20, 13, 28, 0.95)";
+    g.beginPath();
+    g.moveTo(w, 0);
+    g.lineTo(w - 30 - rnd() * 40, 0);
+    g.lineTo(w, 30 + rnd() * 40);
+    g.fill();
+    g.restore();
+  }
+  // grime over the whole wall
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const r = 20 + rnd() * 80;
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    grd.addColorStop(0, "rgba(10, 8, 6, 0.35)");
+    grd.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  return finish(canvas, 1);
+}
+
+/** Coarse dyed cloth with holes, for pennants, rags and bunting. */
+export function ragTexture(seed = 79) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(256);
+  const S = 256;
+  const band = 32;
+
+  for (let i = 0; i < S / band + 1; i++) {
+    g.fillStyle = i % 2 ? "#7a2233" : "#c9bda4";
+    g.fillRect(i * band, 0, band, S);
+  }
+  // weave
+  for (let i = 0; i < 5000; i++) {
+    g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.08)";
+    g.fillRect(rnd() * S, rnd() * S, 1, 1);
+  }
+  // holes and frayed spots
+  for (let i = 0; i < 12; i++) {
+    g.fillStyle = "rgba(18, 12, 14, 0.75)";
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 2 + rnd() * 9, 0, Math.PI * 2);
+    g.fill();
+  }
+  // grime at the hem
+  const grd = g.createLinearGradient(0, S * 0.5, 0, S);
+  grd.addColorStop(0, "rgba(20, 14, 10, 0)");
+  grd.addColorStop(1, "rgba(20, 14, 10, 0.5)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+
+  return finish(canvas, 1);
+}
+
+/**
+ * The carnival floor: sawdust, spilled confetti and boot scuffs, for the ground
+ * under the tents.
+ */
+export function sawdustTexture(seed = 83) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+
+  g.fillStyle = "#a08a68";
+  g.fillRect(0, 0, S, S);
+  // sawdust: pale curly shavings
+  for (let i = 0; i < 9000; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    const v = 140 + Math.floor(rnd() * 70);
+    g.strokeStyle = `rgba(${v + 22}, ${v + 6}, ${v - 26}, ${0.25 + rnd() * 0.4})`;
+    g.lineWidth = 0.6 + rnd() * 1.2;
+    const a = rnd() * Math.PI;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * (2 + rnd() * 6), y + Math.sin(a) * (2 + rnd() * 6));
+    g.stroke();
+  }
+  // confetti, trodden in
+  const neon = ["#ff2fb4", "#22e6ff", "#9dff3d", "#ffb02e", "#b46bff"];
+  for (let i = 0; i < 220; i++) {
+    g.fillStyle = neon[i % neon.length];
+    g.globalAlpha = 0.35 + rnd() * 0.45;
+    g.save();
+    g.translate(rnd() * S, rnd() * S);
+    g.rotate(rnd() * Math.PI);
+    g.fillRect(0, 0, 2 + rnd() * 5, 2 + rnd() * 3);
+    g.restore();
+  }
+  g.globalAlpha = 1;
+  // boot scuffs and oil
+  for (let i = 0; i < 16; i++) {
+    g.fillStyle = "rgba(40, 32, 24, 0.28)";
+    g.beginPath();
+    g.ellipse(rnd() * S, rnd() * S, 8 + rnd() * 26, 4 + rnd() * 14, rnd() * Math.PI, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  return finish(canvas, 1);
+}
+
+/**
+ * A cartoon city painted flat on a board, in the style of Cool World: wobbly
+ * buildings in flat neon paint, heavy black outlines, a big moon and a road.
+ * Built like a movie backlot flat, so it stands as a fake front.
+ */
+export function cartoonCityTexture(seed = 91) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const flats = ["#ff2fa0", "#22d9e6", "#ffd21e", "#9dff3d", "#ff7a2e", "#a35bff", "#ff4f6e"];
+  const ink = "#120618";
+
+  // the sky, flat and heavy, with a big moon and a few stars
+  g.fillStyle = "#3a1160";
+  g.fillRect(0, 0, S, S);
+  g.fillStyle = "#ffe9a8";
+  g.beginPath();
+  g.arc(S * 0.74, S * 0.2, S * 0.13, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = 7;
+  g.strokeStyle = ink;
+  g.stroke();
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S * 0.5;
+    g.fillStyle = "#fff6d8";
+    g.beginPath();
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 - Math.PI / 2;
+      g.lineTo(x + Math.cos(a) * (k % 2 ? 3 : 9), y + Math.sin(a) * (k % 2 ? 3 : 9));
+    }
+    g.fill();
+  }
+
+  // the buildings: wobbly blocks with black outlines and lit windows
+  const base = S * 0.86;
+  let x = -10;
+  for (let i = 0; x < S + 20; i++) {
+    const w = 54 + rnd() * 70;
+    const h = S * (0.26 + rnd() * 0.46);
+    const tilt = (rnd() - 0.5) * 0.06;
+    g.save();
+    g.translate(x + w / 2, base);
+    g.rotate(tilt);
+    g.fillStyle = flats[i % flats.length];
+    g.strokeStyle = ink;
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(-w / 2, 0);
+    g.lineTo(-w / 2, -h);
+    g.lineTo(-w * 0.2, -h - 16 - rnd() * 18);
+    g.lineTo(w * 0.25, -h + 4);
+    g.lineTo(w / 2, -h - 10);
+    g.lineTo(w / 2, 0);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    // windows
+    for (let wy = -h + 26; wy < -16; wy += 34) {
+      for (let wx = -w / 2 + 14; wx < w / 2 - 18; wx += 30) {
+        g.fillStyle = rnd() < 0.45 ? "#ffe9a8" : ink;
+        g.fillRect(wx, wy, 16, 20);
+      }
+    }
+    g.restore();
+    x += w + 4 + rnd() * 10;
+  }
+
+  // the road along the bottom, in black and white dashes
+  g.fillStyle = ink;
+  g.fillRect(0, base, S, S - base);
+  g.fillStyle = "#fff2c8";
+  for (let dx = 8; dx < S; dx += 56) g.fillRect(dx, base + (S - base) / 2 - 5, 30, 10);
+
+  // comic speed lines in the sky
+  for (let i = 0; i < 10; i++) {
+    g.strokeStyle = "#ff2fa0";
+    g.globalAlpha = 0.5;
+    g.lineWidth = 3 + rnd() * 4;
+    const sy = rnd() * S * 0.4;
+    g.beginPath();
+    g.moveTo(rnd() * S * 0.4, sy);
+    g.lineTo(rnd() * S * 0.4 + 90, sy + 10);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  return finish(canvas, 1);
+}
+
+/**
+ * A doodle on a black card: the painted cut-out girl of the cartoon world, with
+ * a flat face, long lashes, a red pout and a heavy black outline.
+ */
+export function doodleTexture(seed = 93) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const ink = "#120618";
+  const skin = ["#ffe0c4", "#ffd0b0", "#f7c9a8"][seed % 3];
+  const hair = ["#ffd21e", "#ff2fa0", "#22d9e6"][seed % 3];
+  const dress = ["#ff2fa0", "#a35bff", "#ff4f6e"][seed % 3];
+
+  g.fillStyle = "#0b0412";
+  g.fillRect(0, 0, S, S);
+  // a burst of paint behind her, so the card reads as a show bill
+  g.fillStyle = "rgba(255, 47, 160, 0.18)";
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(S / 2, S * 0.55);
+    g.lineTo(S / 2 + Math.cos(a) * S, S * 0.55 + Math.sin(a) * S);
+    g.lineTo(S / 2 + Math.cos(a + 0.22) * S, S * 0.55 + Math.sin(a + 0.22) * S);
+    g.fill();
+  }
+
+  g.lineWidth = 9;
+  g.strokeStyle = ink;
+  g.lineJoin = "round";
+
+  // shoulders and dress
+  g.fillStyle = dress;
+  g.beginPath();
+  g.moveTo(S * 0.2, S);
+  g.quadraticCurveTo(S * 0.24, S * 0.72, S * 0.5, S * 0.7);
+  g.quadraticCurveTo(S * 0.76, S * 0.72, S * 0.8, S);
+  g.closePath();
+  g.fill();
+  g.stroke();
+
+  // neck and head
+  g.fillStyle = skin;
+  g.beginPath();
+  g.moveTo(S * 0.42, S * 0.74);
+  g.lineTo(S * 0.44, S * 0.62);
+  g.lineTo(S * 0.56, S * 0.62);
+  g.lineTo(S * 0.58, S * 0.74);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.beginPath();
+  g.ellipse(S * 0.5, S * 0.43, S * 0.17, S * 0.21, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+
+  // hair: a big flat swirl with a curl
+  g.fillStyle = hair;
+  g.beginPath();
+  g.moveTo(S * 0.28, S * 0.44);
+  g.quadraticCurveTo(S * 0.24, S * 0.12, S * 0.52, S * 0.14);
+  g.quadraticCurveTo(S * 0.82, S * 0.16, S * 0.76, S * 0.46);
+  g.quadraticCurveTo(S * 0.72, S * 0.3, S * 0.5, S * 0.3);
+  g.quadraticCurveTo(S * 0.33, S * 0.3, S * 0.28, S * 0.44);
+  g.closePath();
+  g.fill();
+  g.stroke();
+
+  // eyes: big whites, heavy lashes, a pupil each
+  for (const sd of [-1, 1]) {
+    const ex = S * 0.5 + sd * S * 0.075;
+    g.fillStyle = "#fffaf0";
+    g.beginPath();
+    g.ellipse(ex, S * 0.42, S * 0.045, S * 0.055, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.fillStyle = ink;
+    g.beginPath();
+    g.arc(ex + sd * 3, S * 0.42, S * 0.022, 0, Math.PI * 2);
+    g.fill();
+    // lashes
+    g.strokeStyle = ink;
+    g.lineWidth = 6;
+    for (let k = -1; k <= 1; k++) {
+      g.beginPath();
+      g.moveTo(ex + k * S * 0.02, S * 0.38);
+      g.lineTo(ex + k * S * 0.032, S * 0.355);
+      g.stroke();
+    }
+    g.lineWidth = 9;
+  }
+
+  // the pout, and a beauty spot
+  g.fillStyle = "#ff2b45";
+  g.beginPath();
+  g.moveTo(S * 0.44, S * 0.52);
+  g.quadraticCurveTo(S * 0.5, S * 0.47, S * 0.56, S * 0.52);
+  g.quadraticCurveTo(S * 0.5, S * 0.58, S * 0.44, S * 0.52);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.fillStyle = ink;
+  g.beginPath();
+  g.arc(S * 0.6, S * 0.48, 4, 0, Math.PI * 2);
+  g.fill();
+
+  // a neon rim round the card
+  g.strokeStyle = "#22d9e6";
+  g.lineWidth = 8;
+  g.strokeRect(12, 12, S - 24, S - 24);
+  void rnd;
+
+  return finish(canvas, 1);
+}
+
+/** A black and white checkerboard floor, worn at the seams. */
+export function checkerTexture(seed = 95) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const n = 8;
+  const t = S / n;
+
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      g.fillStyle = (i + j) % 2 ? "#f4ece0" : "#14101a";
+      g.fillRect(i * t, j * t, t, t);
+    }
+  }
+  // seams, scuffs and chips
+  g.strokeStyle = "rgba(10, 8, 12, 0.5)";
+  g.lineWidth = 2;
+  for (let i = 0; i <= n; i++) {
+    g.beginPath();
+    g.moveTo(i * t, 0);
+    g.lineTo(i * t, S);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, i * t);
+    g.lineTo(S, i * t);
+    g.stroke();
+  }
+  for (let i = 0; i < 900; i++) {
+    const x = rnd() * S;
+    const y = rnd() * S;
+    g.fillStyle = rnd() < 0.5 ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.14)";
+    g.fillRect(x, y, 2 + rnd() * 8, 1 + rnd() * 3);
+  }
+  for (let i = 0; i < 12; i++) {
+    g.fillStyle = "rgba(150, 130, 110, 0.5)";
+    g.beginPath();
+    g.arc(rnd() * S, rnd() * S, 4 + rnd() * 14, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  return finish(canvas, 1);
+}
+
+/**
+ * Flat cartoon paint for panels and trim: bold blocks with black outlines and a
+ * comic starburst, in the same bright ink as the doodle cards.
+ */
+export function cartoonPanelTexture(seed = 97) {
+  const rnd = seeded(seed);
+  const [canvas, g] = surface(512);
+  const S = 512;
+  const ink = "#120618";
+  const flats = ["#ff2fa0", "#22d9e6", "#ffd21e", "#9dff3d", "#ff7a2e", "#a35bff"];
+
+  g.fillStyle = flats[seed % flats.length];
+  g.fillRect(0, 0, S, S);
+  // flat blocks, each with a black outline, like painted tin
+  for (let i = 0; i < 9; i++) {
+    const w = 60 + rnd() * 140;
+    const h = 50 + rnd() * 120;
+    const x = rnd() * (S - w);
+    const y = rnd() * (S - h);
+    g.fillStyle = flats[(seed + i + 2) % flats.length];
+    g.strokeStyle = ink;
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + w, y + (rnd() - 0.5) * 12);
+    g.lineTo(x + w - 4, y + h);
+    g.lineTo(x + 3, y + h + (rnd() - 0.5) * 10);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+  // a starburst, drawn flat
+  g.save();
+  g.translate(S * 0.28, S * 0.3);
+  g.fillStyle = "#fff6d8";
+  g.strokeStyle = ink;
+  g.lineWidth = 7;
+  g.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const rr = i % 2 ? 26 : 78;
+    g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+
+  return finish(canvas, 1);
+}
+
 /** Overcast late-afternoon sky for the background plane. */
 export function skyTexture() {
   const canvas = document.createElement("canvas");

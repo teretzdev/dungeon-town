@@ -117,11 +117,18 @@ const VIEWS = {
     pos: new THREE.Vector3(13, WALL_BASE + 14, -9),
     target: new THREE.Vector3(-6.5, WALL_BASE + 4, -37),
   },
+  carnival: {
+    // over the bowl, south-west: the three big neon tents, the fake fronts and
+    // the blacklight signs of the Dark Carnival
+    pos: new THREE.Vector3(-2, WALL_BASE + 40.4, 60),
+    target: new THREE.Vector3(-7, WALL_BASE + 3.4, 24),
+  },
   spook: {
-    // stood on the walk outside the bowl, looking down the crooked run at the
-    // blacklight clowns in front of the Crooked House and the face over the door
-    pos: new THREE.Vector3(9.5, WALL_BASE + 7.6, -19),
-    target: new THREE.Vector3(-5, WALL_BASE + 2.0, -35),
+    // from the bowl, over the near edge of the blacklight tent: the dark board
+    // of the Crooked House, the clown face, the paint on the deck and the
+    // bright fairground beyond it, so the dark end reads as blacklight
+    pos: new THREE.Vector3(10, WALL_BASE + 9.0, -16),
+    target: new THREE.Vector3(-5, WALL_BASE + 3.4, -34),
   },
   wall: {
     pos: facePos,
@@ -206,6 +213,7 @@ const FOG = {
   mirror: [60, 300],
   bridge: [80, 360],
   house: [70, 330],
+  carnival: [140, 560],
   spook: [50, 240],
   wall: [120, 480],
   plan: [700, 2200],

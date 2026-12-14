@@ -9,6 +9,8 @@ import {
   SUMP_ALLEY,
   reservedCircles,
   isFree,
+  BIG_RIDES,
+  COOL,
 } from "./plan.js";
 import { box, addMerged } from "./parts.js";
 import { buildArena } from "./arena.js";
@@ -17,6 +19,11 @@ import { buildFair } from "./fair.js";
 import { buildFunhouse } from "./funhouse.js";
 import { buildShowground } from "./showground.js";
 import { buildSpooks } from "./spooks.js";
+import { buildCarnival } from "./carnival.js";
+import { buildRides, rideLayout } from "./rides.js";
+import { buildWrecks, wreckLayout } from "./wrecks.js";
+import { buildBigRides } from "./bigrides.js";
+import { buildCoolWorld } from "./coolworld.js";
 
 const TAU = Math.PI * 2;
 
@@ -90,6 +97,22 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
   const funhouse = buildFunhouse(root, mats, { motion, baseY });
   const showground = buildShowground(root, mats, { baseY });
   const spooks = buildSpooks(root, mats, { baseY });
+  const carnival = buildCarnival(root, mats, { baseY });
+  // the three big rides take their ground first, then the small tents and signs,
+  // then the wreck belt fills what is left
+  const bigs = BIG_RIDES.map((r) => ({ x: r.x, z: r.z, r: r.r }));
+  const bigInfo = buildBigRides(root, mats, { baseY });
+  // the cartoon corner takes its ground next, so nothing else crowds the cards
+  const coolInfo = buildCoolWorld(root, mats, { baseY });
+  const cool = [
+    { x: COOL.wall.x, z: COOL.wall.z, r: COOL.wall.r },
+    ...COOL.doodles.map((d) => ({ x: d.x, z: d.z, r: d.r })),
+  ];
+  const taken = bigs.concat(cool);
+  const rides = rideLayout(20261, taken);
+  const wreckage = wreckLayout(31337, rides.concat(taken));
+  const rideInfo = buildRides(root, mats, { baseY, layout: rides });
+  const wreckInfo = buildWrecks(root, mats, { baseY, layout: wreckage });
 
   /* --------------------------------------------------------- loose salvage */
 
@@ -249,6 +272,11 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
     signs: funhouse.signs,
     showground,
     spooks,
+    carnival,
+    rides: rideInfo,
+    wrecks: wreckInfo,
+    bigRides: bigInfo,
+    coolWorld: coolInfo,
     arena,
     market,
     fair,

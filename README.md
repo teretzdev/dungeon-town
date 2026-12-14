@@ -68,7 +68,16 @@ watchtower or spoil mound stands on the settlement. The showground is in
 
 ### Blacklight and spooks
 
-The funhouse territory is lit for blacklight. `src/spooks.js` stands a crew of
+The funhouse end is dark on purpose. A black canopy of near-black board and a
+near-black floor run over that stretch of the midway. The Crooked House itself is
+painted black with neon checks, its roof is a night-striped tent, and the frames
+and roofs of its door run are dark too. The clowns under it are unlit UV paint,
+so they are the only bright thing in the shade. New art: `klownTexture` (a pale
+klown face on black with rays), `klownSuitTexture` (striped costume cloth),
+`cocoonTexture` (pink spun sugar) and `darkHarlequinTexture` (neon checks on
+black). Cocoons hang from the canopy, and two big klown heads hang over the walk.
+
+`src/spooks.js` stands a crew of
 clowns round the bowl: nine figures in near-black suits with UV paint on them,
 each with hollow eye sockets, a pin of cyan light in each eye, angry brows, drips
 down the cheeks and a grin with fangs. Four more clowns are in front of the Crooked House, four walk
@@ -79,6 +88,76 @@ the boards below. The clown face over the Crooked House door is painted the same
 way, and two bone boards with skulls stand where the alley meets the Sump. All of
 it is unlit, so it keeps its colour in shade, and none of it casts a shadow. The
 Tour button "blacklight" frames it.
+
+### The Dark Carnival
+
+Three big tents in neon stripes stand on the open ground between the plots:
+`src/carnival.js` builds them from `CARNIVAL` in `src/plan.js`. Each has a neon
+ring round the eave and the foot, a crown of light at the peak, a band of
+blacklight murals at the foot, a klown face over the porch and a painted sign
+beside the door. The klown tent and the blacklight tent carry the same kit.
+
+Round them: three fake fronts, flat painted walls on legs with neon windows and a
+jagged skyline, the way a cheap show is dressed; a giant klown mouth that the
+crowd walks into, with a black throat, painted lips, big teeth and a neon rim; and
+four blacklight signs on posts, painted words on black that glow in the dark.
+
+New art: `neonTentTexture` (neon stripes on black), `signTexture` (painted words
+and an icon), and `facadeTexture` (a fake front with neon windows). The tents and
+fronts take the sun; the paint and the signs are unlit, so they glow and cast no
+shadow. The Tour button "carnival" frames it.
+
+Round the three big tents, `src/rides.js` fills the rest of the ground: twelve
+small neon tents, twelve more fake fronts, sixteen blacklight signs, eight klown
+heads on poles with strings of bulbs between them, three ticket booths and three
+neon arches over the roads. `src/wrecks.js` adds the wreck belt: twenty-six rusted
+cars, twelve spiked buggies, tankers, walls of tyres, welded spike barricades,
+burning drums and scrap lookouts, all out in the open grit. Both file their
+placements in plain data first (`rideLayout`, `wreckLayout`), and the tests check
+every piece against the bowl, the plots as real rectangles, the roads and the
+wall, and against each other. `openGround` in `src/plan.js` does that check, so
+loose ground is measured by shape and not by a circle drawn round a plot.
+
+### The cartoon corner
+
+The north gate has a corner painted in the flat ink of Cool World: a cut-out
+city front, a checkerboard floor and doodle cards. `COOL` in `src/plan.js` holds
+the sites, and `src/coolworld.js` builds them.
+
+- **The city front**: a 6.4 m board painted as a backlot flat, with wobbly
+  buildings in flat neon paint, a heavy black outline, a big moon, a road and
+  comic speed lines. A blacklit sign on it reads COOL WORLD / DOODLES ONLY.
+- **Doodle cards**: three painted cut-outs on posts, each a girl on a black card
+  with flat skin, long lashes, a red pout and a neon rim.
+- **The floor**: a 9 m checkerboard patch with a neon border, under the front.
+
+New art: `cartoonCityTexture`, `doodleTexture`, `checkerTexture` and
+`cartoonPanelTexture`, all drawn flat with a heavy black line. The boards take the
+sun; the cards and the sign are unlit, so they stay bright.
+
+### The three big rides
+
+Three rides stand out past the midway, tall enough to be seen from the walkway
+over the plots. Their sites are fixed in `BIG_RIDES` (`src/plan.js`), and
+`src/bigrides.js` builds them. They take their ground first, so the small rides
+and the wreck belt keep clear of them.
+
+- **Big wheel**: two A-frames of scaffold, a 6.2 m rim in two planes with zigzag
+  bracing, two rings of neon, and a scrap car hanging from every other spoke.
+- **Helter-skelter**: a 10 m mast with a striped cap, a klown face over the
+  mouth, and a chute that works like the local service: one turn round the mast,
+  then the board drops onto the ring walkway and runs a full lap of the bowl,
+  calling at four stops (carnival, fair, funhouse, gate) with a platform, a rail,
+  a ladder and a named sign. It ends at a mat with a LOCAL SERVICE board. The
+  route is `HELTER_ROUTE` in `src/plan.js`, so the test can check that the line
+  keeps to the walkway and runs downhill.
+- **Wall of death**: a 24-panel drum of neon stripes and black, a blacklit mural
+  inside, neon rings, a gate with a ramp, a rail round the top, two bikes waiting
+  outside, and a pylon with a klown face so the ride shows above the camp.
+
+Each has a sawdust floor, tyre or rag dressing, and its name on a blacklit sign
+facing the bowl (`signWheel`, `signHelter`, `signWall`). `signTexture` now shrinks
+long names to fit the board, so no name is cut off at the edge.
 
 ### The two scenes
 

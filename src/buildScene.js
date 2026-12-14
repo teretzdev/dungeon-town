@@ -64,6 +64,12 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
     mats.uvOrange,
     mats.uvBone,
     mats.uvDark,
+    mats.klownBoard,
+    mats.cocoon,
+    mats.signCarnival,
+    mats.signFunhouse,
+    mats.signFreaks,
+    mats.signHatchet,
     mats.uvLamp,
     mats.uvGlow,
   ]);

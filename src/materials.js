@@ -10,6 +10,22 @@ import {
   harlequinTexture,
   clownFaceTexture,
   spookyTexture,
+  klownTexture,
+  klownSuitTexture,
+  cocoonTexture,
+  darkHarlequinTexture,
+  neonTentTexture,
+  signTexture,
+  facadeTexture,
+  rustTexture,
+  armourTexture,
+  posterTexture,
+  ragTexture,
+  sawdustTexture,
+  cartoonCityTexture,
+  doodleTexture,
+  checkerTexture,
+  cartoonPanelTexture,
 } from "./textures.js";
 
 export function makeMaterials() {
@@ -163,6 +179,176 @@ export function makeMaterials() {
     uvBone: new THREE.MeshBasicMaterial({ color: 0xf3eaff }),
     // the suit of a clown: near black, so only the paint on it glows
     uvDark: new THREE.MeshBasicMaterial({ color: 0x241039 }),
+    // klown posters and suits: the pale face on black, and striped cloth
+    klownBoard: new THREE.MeshBasicMaterial({ map: klownTexture(29), side: THREE.DoubleSide }),
+    klownSuit: new THREE.MeshStandardMaterial({
+      map: klownSuitTexture(31),
+      roughness: 0.92,
+      metalness: 0.02,
+    }),
+    // spun-sugar cocoons, unlit so they glow in the dark
+    cocoon: new THREE.MeshBasicMaterial({ map: cocoonTexture(37) }),
+    // the Crooked House front, repainted black with neon checks
+    darkHarlequin: new THREE.MeshStandardMaterial({
+      map: darkHarlequinTexture(41),
+      roughness: 0.86,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    // night stripes on the Crooked House roof: the candy cloth in the dark
+    nightStripe: new THREE.MeshStandardMaterial({
+      map: circusTexture(13),
+      color: 0x4b3563,
+      roughness: 0.9,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    nightStripePale: new THREE.MeshStandardMaterial({
+      map: circusTexture(13),
+      color: 0x8a7d9c,
+      roughness: 0.9,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    // the big carnival tents: neon stripes on black, one bright and one dim
+    neonTent: new THREE.MeshStandardMaterial({
+      map: neonTentTexture(43),
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    neonTentDim: new THREE.MeshStandardMaterial({
+      map: neonTentTexture(43),
+      color: 0x9a86c0,
+      roughness: 0.9,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    // blacklight signs: painted words on black, unlit so they glow
+    signCarnival: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "DARK CARNIVAL", sub: "NO REFUNDS", colour: "#ff2fb4", icon: "skull", seed: 61 }),
+      side: THREE.DoubleSide,
+    }),
+    signFunhouse: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "FUNHOUSE", sub: "KLOWNS INSIDE", colour: "#22e6ff", icon: "arrow", seed: 62 }),
+      side: THREE.DoubleSide,
+    }),
+    signFreaks: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "FREAKS", sub: "ONE TICKET", colour: "#9dff3d", icon: "eye", seed: 63 }),
+      side: THREE.DoubleSide,
+    }),
+    signHatchet: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "HATCHET", sub: "RIDE IT", colour: "#ffb02e", icon: "hatchet", seed: 64 }),
+      side: THREE.DoubleSide,
+    }),
+    // the cartoon corner: flat paint, heavy black line, doodle cards and a
+    // checkerboard floor, in the bright ink of Cool World
+    cartoonCity: new THREE.MeshStandardMaterial({
+      map: cartoonCityTexture(91),
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    doodle: new THREE.MeshBasicMaterial({ map: doodleTexture(93), side: THREE.DoubleSide }),
+    doodleB: new THREE.MeshBasicMaterial({ map: doodleTexture(94), side: THREE.DoubleSide }),
+    doodleC: new THREE.MeshBasicMaterial({ map: doodleTexture(95), side: THREE.DoubleSide }),
+    checker: new THREE.MeshStandardMaterial({
+      map: checkerTexture(95),
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
+    cartoonPanel: new THREE.MeshStandardMaterial({
+      map: cartoonPanelTexture(97),
+      roughness: 0.85,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    signCool: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "COOL WORLD", sub: "DOODLES ONLY", colour: "#ff2fa0", icon: "eye", seed: 68 }),
+      side: THREE.DoubleSide,
+    }),
+    // the three big rides shout their names in paint
+    signWheel: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "BIG WHEEL", sub: "RIDE IT", colour: "#22e6ff", icon: "arrow", seed: 65 }),
+      side: THREE.DoubleSide,
+    }),
+    signHelter: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "HELTER SKELTER", sub: "ONE WAY DOWN", colour: "#ff2fb4", icon: "arrow", seed: 66 }),
+      side: THREE.DoubleSide,
+    }),
+    signLocal: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "LOCAL SERVICE", sub: "ALL ROUND THE RING", colour: "#22e6ff", icon: "arrow", seed: 69 }),
+      side: THREE.DoubleSide,
+    }),
+    // one board for each stop on the line, so the service calls by name
+    signStops: [
+      { title: "CARNIVAL", sub: "SLIDE STOP", colour: "#9dff3d" },
+      { title: "FAIR", sub: "SLIDE STOP", colour: "#22e6ff" },
+      { title: "FUNHOUSE", sub: "SLIDE STOP", colour: "#ff2fb4" },
+      { title: "GATE", sub: "SLIDE STOP", colour: "#ffb02e" },
+    ].map(
+      (s, i) =>
+        new THREE.MeshBasicMaterial({
+          map: signTexture({ ...s, icon: "arrow", seed: 70 + i, wide: false }),
+          side: THREE.DoubleSide,
+        }),
+    ),
+    signWall: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "WALL OF DEATH", sub: "NO BRAKES", colour: "#ffb02e", icon: "skull", seed: 67 }),
+      side: THREE.DoubleSide,
+    }),
+    // fake fronts: painted board with neon windows
+    facade: new THREE.MeshStandardMaterial({
+      map: facadeTexture(57),
+      roughness: 0.92,
+      metalness: 0.03,
+      side: THREE.DoubleSide,
+    }),
+    // rusted hulls for the wreck belt, and bolted plate for what still drives
+    rustPlate: new THREE.MeshStandardMaterial({
+      map: rustTexture(71),
+      color: 0xffffff,
+      metalness: 0.4,
+      roughness: 0.86,
+    }),
+    armourPlate: new THREE.MeshStandardMaterial({
+      map: armourTexture(73),
+      color: 0xffffff,
+      metalness: 0.62,
+      roughness: 0.62,
+    }),
+    // walls of pasted show bills, and dyed rag for pennants and bunting
+    poster: new THREE.MeshStandardMaterial({
+      map: posterTexture(77),
+      roughness: 0.9,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    rag: new THREE.MeshStandardMaterial({
+      map: ragTexture(79),
+      roughness: 0.97,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    // the sawdust floor under the tents
+    sawdust: new THREE.MeshStandardMaterial({
+      map: sawdustTexture(83),
+      roughness: 1.0,
+      metalness: 0.0,
+    }),
+    // the blacklight canopy: near-black canvas and a near-black floor, so the
+    // UV paint on them is the only bright thing in the shade
+    nightCanvas: new THREE.MeshStandardMaterial({
+      color: 0x0d0718,
+      roughness: 0.97,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+    nightFloor: new THREE.MeshStandardMaterial({
+      color: 0x090512,
+      roughness: 1.0,
+      metalness: 0.0,
+    }),
     // the violet tube in a blacklight hood, and the haze under it
     uvLamp: new THREE.MeshBasicMaterial({ color: 0xc79bff }),
     uvGlow: new THREE.MeshBasicMaterial({
