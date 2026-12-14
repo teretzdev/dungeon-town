@@ -6,3 +6,9 @@ dist
 # Local reference scans and browser check screenshots, not part of the app.
 reference/
 shots/
+
+# Blender build leftovers from the town project.
+__pycache__/
+*.pyc
+*.blend1
+files/town-export.zip

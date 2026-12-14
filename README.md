@@ -1,24 +1,40 @@
-# union-walker
+# Salvage Union — play table
 
-Interactive 3D Union Walker site (three.js): exterior orbit, rooms, hotspots.
+A crawler hub and real-time Salvage Union fights in one full screen, plus the two
+3D scenes that share this repo: the Union Walker site and the Riverwatch
+crushed-car ramparts.
+
+## Run it
+
+```
+npm ci
+npm run dev      # http://localhost:3000
+npm test         # rules engine tests (vitest)
+npm run build    # typecheck + production build
+```
+
+## Layout
+
+- `src/engine/` — the rules engine. Pure, no React, seedable.
+- `src/ui/`, `src/world/`, `src/three/` — the game screens and the 3D battle.
+- `vendor/walker-src/` — the Union Walker site. Open `index.html`; the legs are
+  in `vendor/walker-src/src/crawler.js`. It reads three from `vendor/three`.
+- `vendor/riverwatch/` — the Riverwatch salvage scene, moved here from the old
+  repo root so the game could keep it. It has its own `index.html`,
+  `package.json`, `export.html` and `src/`.
+- `files/` — the dungeon-town renders and GLB exports. `files/index.html` is the
+  gallery, `files/level-3d.html` the model viewer.
+- The Blender scripts (`blender_town.py`, `statue_*.py`, `town_*.py`, …) build
+  and render the town diorama. `assets/LeePerrySmith.glb` is the head scan.
+
+## Rules and licence
+
+The game follows the Salvage Union quickstart with the OGL 1.0b. The attribution
+stays in the game footer. No Leyline artwork or logos are used. All graphics are
+made in code; the audio is generated too.
 
 ## Source of truth
 
-`main` on GitHub is the source of truth:
-https://github.com/teretzdev/union-walker
-
-Each chat works in its own copy on its own branch. A copy is not part of the
-project until it is pushed to `main`.
-
-Rules:
-
-1. Run `git fetch origin` and `git merge origin/main` before you change a file.
-2. Push to `main` when the change is ready.
-3. If a push is rejected, pull again, then push.
-4. Do not start new work from an old copy.
-
-The legs are in `src/crawler.js`.
-
-A room costs one draw per material, not one per prop: each room is baked once
-at load (`src/merge.js`), and the hull, the deck town and the other two rooms
-are not drawn while you stand inside.
+GitHub, `teretzdev/dungeon-town`, branch `freebuff/aaf759821fc893c1cc62798d`.
+Each chat works in its own copy on its own branch. A change is not part of the
+project until it is pushed.
