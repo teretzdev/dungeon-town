@@ -34,6 +34,8 @@
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 /* ------------------------------------------------------------------ renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -58,6 +60,8 @@ controls.dampingFactor = 0.07;
 controls.maxPolarAngle = Math.PI * 0.475;
 controls.minDistance = 14;
 controls.maxDistance = 150;
+
+const clock = new THREE.Clock();
 
 /* ------------------------------------------------------------------ textures */
 function stoneTexture(tint, dark, light) {
@@ -623,7 +627,9 @@ const MODELS = [
   { id: "II", name: "Spiral", build: modelSpiral },
   { id: "III", name: "Twin loops", build: modelTwin },
   { id: "IV", name: "Mirror keep", build: modelKeep },
-  { id: "V", name: "Royal manor", build: modelManor }
+  { id: "V", name: "Royal manor", build: modelManor },
+  { id: "VI", name: "Riverwatch salvage", url: "riverwatch-junkyard.glb", wide: true },
+  { id: "VII", name: "Riverwatch war party", url: "riverwatch-warparty.glb", wide: true }
 ];
 
 scene.add(new THREE.HemisphereLight(0xaec5da, 0x3b382c, 1.3));
@@ -645,21 +651,49 @@ fill.position.set(-40, 24, -30);
 scene.add(fill);
 
 const built = MODELS.map((m) => {
-  const g = m.build();
+  const g = m.url ? new THREE.Group() : m.build();
   g.visible = false;
   scene.add(g);
   return g;
 });
 
+/* the salvage yards are exported GLBs rather than procedural dungeons; they
+   ship meshopt-compressed, so the decoder has to ride along */
+const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const mixers = new Map();
+MODELS.forEach((m, i) => {
+  if (!m.url) return;
+  gltfLoader.load(
+    m.url,
+    (gltf) => {
+      built[i].add(gltf.scene);
+      /* the yards ship one baked loop: jets flicker, cranes slew, bales swing */
+      if (gltf.animations.length) {
+        const mixer = new THREE.AnimationMixer(gltf.scene);
+        for (const clip of gltf.animations) mixer.clipAction(clip).play();
+        mixers.set(i, mixer);
+      }
+      if (current === i) fit(built[i], true);
+    },
+    undefined,
+    (error) => console.error("could not load " + m.url, error)
+  );
+});
+
 let current = MODELS.length - 1;
 
-function fit(group) {
-  const box3 = new THREE.Box3().setFromObject(group);
+function fit(group, low = false) {
+  if (!group.children.length) return;
+  /* the yard's ground apron is far wider than the yard: frame the wall pad */
+  const pad = low ? group.getObjectByName("yard pad") : null;
+  const box3 = pad ? new THREE.Box3().setFromObject(pad) : new THREE.Box3().setFromObject(group);
   const center = box3.getCenter(new THREE.Vector3());
   const size = box3.getSize(new THREE.Vector3());
-  const dist = size.length() * 0.78;
+  const dist = size.length() * (low ? 0.92 : 0.78);
   controls.target.copy(center);
-  const dir = new THREE.Vector3(0, 1.05, 0.95).normalize();
+  const dir = low
+    ? new THREE.Vector3(0.5, 0.62, 1.0).normalize()
+    : new THREE.Vector3(0, 1.05, 0.95).normalize();
   camera.position.copy(center).add(dir.multiplyScalar(dist));
   controls.minDistance = size.length() * 0.35;
   controls.maxDistance = size.length() * 2.6;
@@ -679,7 +713,24 @@ function select(i) {
   current = i;
   built.forEach((g, k) => { g.visible = k === i; });
   buttons.forEach((b, k) => b.classList.toggle("on", k === i));
-  fit(built[i]);
+
+  /* the yard is 140 m across, so it gets its own haze, light level, backdrop
+     and a lower camera angle instead of the dungeon staging */
+  const wide = MODELS[i].wide === true;
+  scene.fog.density = wide ? 0.0012 : 0.0062;
+  scene.fog.color.set(wide ? 0x8b8574 : 0x070a0d);
+  scene.background.set(wide ? 0x8b8574 : 0x070a0d);
+  renderer.toneMappingExposure = wide ? 1.42 : 1.45;
+  key.intensity = wide ? 3.0 : 2.7;
+  key.castShadow = !wide;
+  const span = wide ? 95 : 55;
+  key.shadow.camera.left = -span;
+  key.shadow.camera.right = span;
+  key.shadow.camera.top = span;
+  key.shadow.camera.bottom = -span;
+  key.shadow.camera.updateProjectionMatrix();
+
+  fit(built[i], wide);
 }
 
 select(current);
@@ -688,7 +739,10 @@ select(current);
 let raf = 0;
 function tick() {
   raf = requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.1);
   const t = performance.now() / 1000;
+  const mixer = mixers.get(current);
+  if (mixer) mixer.update(dt);
   for (const fl of FLAMES) {
     const k = 0.82 + 0.16 * Math.sin(t * 9.3 + fl.ph) + 0.09 * Math.sin(t * 21.7 + fl.ph * 2.1);
     fl.l.intensity = fl.base * k;
@@ -700,6 +754,9 @@ function tick() {
 }
 tick();
 document.getElementById("loading").style.display = "none";
+
+/* handle for scripted checks: read the clips and the moving parts */
+window.level3d = { scene, camera, mixers, select };
 
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;

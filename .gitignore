@@ -2,7 +2,5 @@ __pycache__/
 *.pyc
 *.blend1
 files/town-export.zip
-files/vtt-tile-*.png
-files/qvtt-tile-*.png
-files/*.log
-files/preview-*.png
+node_modules/
+dist/
