@@ -149,8 +149,21 @@ and the wreck belt keep clear of them.
   then the board drops onto the ring walkway and runs a full lap of the bowl,
   calling at four stops (carnival, fair, funhouse, gate) with a platform, a rail,
   a ladder and a named sign. It ends at a mat with a LOCAL SERVICE board. The
-  route is `HELTER_ROUTE` in `src/plan.js`, so the test can check that the line
-  keeps to the walkway and runs downhill.
+  walkway is shut in four places: hoarding, scaffold rail and a wrecked hull
+  stand across its full width between the stops, each under a NO WAY ROUND
+  board, so the slide is the only way round the ring. The route and its shuts
+  are `HELTER_ROUTE` in `src/plan.js`, so the test can check that the line keeps
+  to the walkway, runs downhill, and that every stretch between two stops is
+  shut exactly once with room to reach the stop. Every shut also keeps
+  `gateClear` (5 m) of walkway between it and any gate opening on the bowl
+  (`BOWL_GATES`: the six plot portals and the north gate), so no shut seals the
+  entrance.
+- **The plot doors are shut too**: each territory opens onto the ring by a
+  crooked door run, so a shut stands at its front where that run ends
+  (`PORTAL_SHUTS` in `src/plan.js`). These are timber hoarding and steel rail
+  with a pasted bill, a wrecked hull or scaffold rail and a rag flag, and a NO
+  WAY ROUND board. No plot gives a way round the ring. The gate avenue stays
+  open: it is the way in from outside, not a way round the bowl.
 - **Wall of death**: a 24-panel drum of neon stripes and black, a blacklit mural
   inside, neon rings, a gate with a ramp, a rail round the top, two bikes waiting
   outside, and a pylon with a klown face so the ride shows above the camp.

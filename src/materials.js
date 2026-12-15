@@ -280,6 +280,11 @@ export function makeMaterials() {
       map: signTexture({ title: "LOCAL SERVICE", sub: "ALL ROUND THE RING", colour: "#22e6ff", icon: "arrow", seed: 69 }),
       side: THREE.DoubleSide,
     }),
+    // the walkway is shut, and this says why: take the line instead
+    signShut: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "NO WAY ROUND", sub: "TAKE THE SLIDE", colour: "#ffb02e", icon: "hatchet", seed: 75 }),
+      side: THREE.DoubleSide,
+    }),
     // one board for each stop on the line, so the service calls by name
     signStops: [
       { title: "CARNIVAL", sub: "SLIDE STOP", colour: "#9dff3d" },

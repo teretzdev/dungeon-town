@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { box, strut, addMerged } from "./parts.js";
-import { BIG_RIDES, HELTER_ROUTE, RING } from "./plan.js";
+import { BIG_RIDES, HELTER_ROUTE, RING, PORTAL_SHUTS } from "./plan.js";
 
 const TAU = Math.PI * 2;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -382,6 +382,65 @@ export function buildBigRides(root, mats, { baseY = 0 } = {}) {
       add(mats.tire, w2.applyMatrix4(mm));
       add(mats.uvPink, box(1.2, 0.1, 0.06, 0, 0.72, 0.26).applyMatrix4(mm));
     }
+  }
+
+  /* ---------------------------------------------------------- the shuts */
+
+  /**
+   * One shut, built in a local frame where x runs across the opening, and
+   * `side` (+1 or -1 on z) picks the walkway side for the wreck or the rail.
+   */
+  function shut(m, len, kind, side) {
+    const add = (mat, geo) => put(mat, geo.applyMatrix4(m));
+    // end posts, timber hoarding, pasted bills over it and a rail on the top
+    for (const sd of [-1, 1]) add(mats.steel, box(0.18, 2.6, 0.18, sd * (len / 2 - 0.15), 1.3, 0));
+    add(mats.wood, box(len, 1.3, 0.2, 0, 0.7, 0));
+    add(mats.poster, box(len - 0.3, 1.05, 0.14, 0, 1.85, 0));
+    add(mats.steel, box(len, 0.12, 0.12, 0, 2.45, 0));
+    add(mats.uvPink, box(len, 0.08, 0.06, 0, 2.62, 0));
+    // the board over the top, read from either side, and a lamp over it
+    add(mats.signShut, box(2.6, 1.5, 0.1, 0, 3.4, 0));
+    add(mats.uvLamp, box(2.7, 0.09, 0.06, 0, 4.2, 0));
+    if (kind === "wreck") {
+      // a hull up on its side, jammed into the boards, and a pair of tyres
+      add(mats.rustPlate, box(2.4, 1.2, 1.6, 0.45, 0.95, side * 0.95, 0.18, 0, 0.45));
+      add(mats.steel, box(1.6, 0.18, 0.5, 0.45, 1.55, side * 1.45, 0.18));
+      for (const sd of [-1, 1]) {
+        const t = new THREE.TorusGeometry(0.44, 0.16, 6, 12);
+        t.rotateX(Math.PI / 2);
+        t.translate(sd * 0.95 + 0.45, 0.42, side * 1.4);
+        add(mats.tire, t);
+      }
+    } else {
+      // a run of scaffold rail on the walkway side, with a rag flag over it
+      const z = side * 0.55;
+      for (let k = 0; k < 3; k++) add(mats.steel, box(len - 0.5, 0.08, 0.08, 0, 0.55 + k * 0.6, z));
+      const fx = len / 2 - 0.3;
+      add(mats.steel, strut(V(fx, 0, z), V(fx, 4.0, z), 0.1, 0.1));
+      add(mats.rag, box(0.9, 0.6, 0.04, fx, 3.7, z));
+      add(mats.uvCyan, box(1.0, 0.06, 0.05, fx, 4.05, z));
+    }
+  }
+
+  // the walkway is shut in four places between the stops of the slide, so the
+  // line is the local service, not a short cut round the ring
+  {
+    const { inner, outer } = HELTER_ROUTE.barrierSpan;
+    const mid = (inner + outer) / 2;
+    for (const b of HELTER_ROUTE.barriers) {
+      const a = HELTER_ROUTE.from + b.at * HELTER_ROUTE.laps * TAU;
+      const m = new THREE.Matrix4()
+        .makeRotationY(-a)
+        .setPosition(RING.x + Math.cos(a) * mid, 0, RING.z + Math.sin(a) * mid);
+      shut(m, outer - inner, b.kind, 1);
+    }
+  }
+
+  // and the six plots open onto the ring by a crooked door run, so a shut
+  // stands at each plot front where that run ends: no way through a plot to
+  // the next stretch of walkway
+  for (const s of PORTAL_SHUTS) {
+    shut(new THREE.Matrix4().makeRotationY(s.ry).setPosition(s.x, 0, s.z), s.len, s.kind, -1);
   }
 
   const BUILD = { wheel: bigWheel, helter: helterSkelter, wall: wallOfDeath };

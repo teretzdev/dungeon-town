@@ -172,6 +172,22 @@ export const HELTER_ROUTE = {
     { id: "funhouse", at: 0.68 },
     { id: "gate", at: 0.93 },
   ],
+  /**
+   * The walkway is shut in four places: hoarding and wreck stand across the full
+   * width of it between the stops, so the slide is the only way round. `at` is a
+   * fraction of the lap, `kind` picks the dressing. `barrierSpan` is the width of
+   * walkway each shut covers, inside edge to outside edge. Every shut keeps at
+   * least `gateClear` metres of walkway between it and any gate in the bowl, so
+   * no shut blocks a gate opening.
+   */
+  barriers: [
+    { id: "gate-carnival", at: 0.061, kind: "fence" },
+    { id: "carnival-fair", at: 0.32, kind: "wreck" },
+    { id: "fair-funhouse", at: 0.574, kind: "fence" },
+    { id: "funhouse-gate", at: 0.768, kind: "wreck" },
+  ],
+  gateClear: 5.0,
+  barrierSpan: { inner: RING.rFence - 0.1, outer: RING.rOuter + 0.1 },
 };
 
 /**
@@ -253,6 +269,27 @@ export function portalOf(s) {
   };
 }
 
+/**
+ * The six plot doors are shut on the ring side. Each territory opens onto the
+ * ring by a crooked door run, and a shut stands at the plot front where that run
+ * ends, so no plot gives a way round the walkway. `ry` turns the shut across the
+ * frontage, `len` is the width of doorway it closes and `kind` picks the
+ * dressing. The gate avenue is not shut: it is the way into the yard.
+ */
+export const PORTAL_SHUTS = SECTIONS.map((s, i) => {
+  const p = portalOf(s);
+  const yaw = sectionYaw(s);
+  return {
+    id: s.id,
+    // a little in front of the plot frontage, on the walkway side
+    x: p.door.x - Math.cos(yaw) * 0.25,
+    z: p.door.z + Math.sin(yaw) * 0.25,
+    ry: yaw - Math.PI / 2,
+    len: 3.2,
+    kind: i % 2 ? "wreck" : "fence",
+  };
+});
+
 /** The ring's north door, where the gate avenue comes in. */
 export const NORTH_DOOR = {
   angle: angleTo(AVENUE.from.x, AVENUE.from.z),
@@ -261,6 +298,14 @@ export const NORTH_DOOR = {
 
 /** The gate that the avenue starts from. */
 export const MAIN_GATE = GATES.find((g) => g.main);
+
+/**
+ * Every gate opening on the bowl: the six plot portals and the north gate where
+ * the avenue comes in. A shut on the walkway keeps clear of all of them.
+ */
+export const BOWL_GATES = SECTIONS.map((s) => ({ id: s.id, angle: portalOf(s).angle })).concat([
+  { id: "north-gate", angle: NORTH_DOOR.angle },
+]);
 
 /** Section lookup by id. */
 export function section(id) {

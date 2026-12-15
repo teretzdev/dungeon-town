@@ -114,17 +114,24 @@ export function buildCoolWorld(root, mats, { baseY = 0 } = {}) {
     const add = (mat, geo) => put(mat, geo.applyMatrix4(m));
     const bw = 2.6;
     const bh = 3.3;
+    // the faces stand over head height, clear of the boards and booths about
+    // them, so the way in from the walkway reads one doodle at a time
+    const cy = 4.1;
+    const postH = cy - bh / 2 + 0.9;
     // the card, tipped a little, with a heavy painted frame and a neon rim
-    add(faces[i % faces.length], box(bw, bh, 0.12, 0, 2.0, 0, 0, 0, 0.05));
-    add(mats.cartoonPanel, box(bw + 0.24, 0.18, 0.2, 0, 2.0 + bh / 2 + 0.06, 0));
-    add(mats.cartoonPanel, box(bw + 0.24, 0.18, 0.2, 0, 2.0 - bh / 2 - 0.06, 0));
+    add(faces[i % faces.length], box(bw, bh, 0.12, 0, cy, 0, 0, 0, 0.05));
+    add(mats.cartoonPanel, box(bw + 0.24, 0.18, 0.2, 0, cy + bh / 2 + 0.06, 0));
+    add(mats.cartoonPanel, box(bw + 0.24, 0.18, 0.2, 0, cy - bh / 2 - 0.06, 0));
     for (const sd of [-1, 1]) {
-      add(mats.cartoonPanel, box(0.18, bh + 0.3, 0.2, sd * (bw / 2 + 0.06), 2.0, 0));
-      add(mats.steel, box(0.14, 2.1, 0.14, sd * (bw / 2 - 0.35), 1.05, -0.3));
+      const px = sd * (bw / 2 - 0.35);
+      add(mats.cartoonPanel, box(0.18, bh + 0.3, 0.2, sd * (bw / 2 + 0.06), cy, 0));
+      add(mats.steel, box(0.16, postH, 0.16, px, postH / 2, -0.3));
+      // a back stay, so the tall post reads as standing
+      add(mats.steel, strut(new THREE.Vector3(px, cy + 0.4, -0.3), new THREE.Vector3(px, 0.2, -1.5), 0.1, 0.1));
     }
-    add(mats.uvPink, box(bw + 0.3, 0.1, 0.08, 0, 2.0 + bh / 2 + 0.16, 0.12));
+    add(mats.uvPink, box(bw + 0.3, 0.1, 0.08, 0, cy + bh / 2 + 0.16, 0.12));
     // a little sign over the card, and tyres at the feet
-    if (i === 0) add(mats.signCool, box(bw, 0.8, 0.1, 0, 2.0 + bh / 2 + 0.7, 0.1));
+    if (i === 0) add(mats.signCool, box(bw, 0.8, 0.1, 0, cy + bh / 2 + 0.7, 0.1));
     for (const sd of [-1, 1]) {
       const t = new THREE.TorusGeometry(0.42, 0.15, 6, 12);
       t.rotateX(Math.PI / 2);

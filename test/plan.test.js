@@ -26,6 +26,8 @@ import {
   BIG_RIDES,
   COOL,
   HELTER_ROUTE,
+  PORTAL_SHUTS,
+  BOWL_GATES,
 } from "../src/plan.js";
 
 /** The yard helpers take 2D points, where z is y. */
@@ -178,6 +180,44 @@ test("the helter-skelter line runs round the walkway, downhill", () => {
   }
 });
 
+test("the walkway is shut between the stops, so the slide is the only way on", () => {
+  const r = HELTER_ROUTE;
+  // one shut for each stretch of walkway between two stops
+  assert.equal(r.barriers.length, r.stops.length, "a stretch of walkway is left open");
+  // the shut covers the walkway from its inside edge to its outside edge
+  assert.ok(r.barrierSpan.inner <= RING.rConcourse, "the shut leaves a way past on the inside");
+  assert.ok(r.barrierSpan.outer >= RING.rOuter, "the shut leaves a way past on the outside");
+  const stops = r.stops.map((s) => s.at).sort((a, b) => a - b);
+  const shuts = r.barriers.map((b) => b.at).sort((a, b) => a - b);
+  const lap = 2 * Math.PI * r.radius;
+  for (let i = 0; i < stops.length; i++) {
+    const lo = stops[i];
+    const hi = i + 1 < stops.length ? stops[i + 1] : stops[0] + 1;
+    const inGap = shuts.filter((t) => (t > lo && t < hi) || (t + 1 > lo && t + 1 < hi));
+    assert.equal(inGap.length, 1, `the stretch from ${lo} to ${hi} is not shut once`);
+    // standing room either side of the shut, so the crowd can still reach the stop
+    for (const t of inGap) {
+      for (const st of stops) {
+        const d = Math.min(Math.abs(t - st), Math.abs(t + 1 - st));
+        assert.ok(d * lap > 6, `a shut stands on top of the stop at ${st}`);
+      }
+    }
+  }
+  // no shut stands in a gate opening on the bowl: the north gate and the six
+  // plot portals all stay clear
+  assert.equal(BOWL_GATES.length, SECTIONS.length + 1);
+  for (const b of r.barriers) {
+    const a = r.from + b.at * r.laps * 2 * Math.PI;
+    for (const g of BOWL_GATES) {
+      const d = Math.abs(Math.atan2(Math.sin(a - g.angle), Math.cos(a - g.angle)));
+      assert.ok(
+        d * r.radius >= r.gateClear,
+        `${b.id} shuts the gate to ${g.id}, only ${(d * r.radius).toFixed(1)} m away`,
+      );
+    }
+  }
+});
+
 test("the cartoon corner stands on free ground", () => {
   const w = COOL.wall;
   assert.equal(openGround(w.x, w.z, w.r), true, "the painted city front has no room");
@@ -208,6 +248,27 @@ test("the three big rides stand on free ground, clear of each other", () => {
       Math.hypot(r.x - RING.x, r.z - RING.z) < RING.rMid + 22,
       `${r.id} stands too far out to be seen from the walkway`,
     );
+  }
+});
+
+test("every plot door on the ring side is shut", () => {
+  assert.equal(PORTAL_SHUTS.length, SECTIONS.length, "a plot door is left open");
+  for (const s of SECTIONS) {
+    const sh = PORTAL_SHUTS.find((p) => p.id === s.id);
+    assert.ok(sh, `${s.id} has no shut on its door`);
+    const p = portalOf(s);
+    // the shut stands at the plot front, where the crooked door run ends
+    assert.ok(Math.hypot(sh.x - p.door.x, sh.z - p.door.z) < 0.5, `${s.id} shut is off its door`);
+    // it is wider than the door run (posts at 1.35 m each side), so it closes it
+    assert.ok(sh.len >= 2.9, `${s.id} shut leaves a gap at the door`);
+    // it faces along the door run, so its length runs across the doorway
+    const run = { x: p.door.x - p.at.x, z: p.door.z - p.at.z };
+    const rl = Math.hypot(run.x, run.z);
+    const face = { x: Math.sin(sh.ry), z: Math.cos(sh.ry) };
+    assert.ok((face.x * run.x + face.z * run.z) / rl > 0.99, `${s.id} shut is turned off the doorway`);
+    // and it stands outside the ring walkway, clear of the slide and its stops
+    const rd = Math.hypot(sh.x - RING.x, sh.z - RING.z);
+    assert.ok(rd > RING.rMid + 1.5, `${s.id} shut stands on the ring walkway`);
   }
 });
 
