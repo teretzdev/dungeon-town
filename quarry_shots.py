@@ -5,8 +5,9 @@
 quick   560 px previews to preview-<name>.png, 14 samples
 full    final stills to quarry-<name>.png at the sizes below
 hero2k  one 2048 px hero to quarry-hero-2k.png, 112 samples
-vtt     one 4096 x 2048 tabletop map to quarry-vtt.png, 48 samples, no grid.
-        It renders as four saved tiles and joins them, so a stopped run resumes.
+vtt     one 4096 x 2048 tabletop map to quarry-vtt.png, 48 samples, denoised,
+        no grid. It renders as four saved full-frame tiles and joins them, so a
+        stopped run resumes.
         (QUARRY_RES / QUARRY_SAMPLES override size and samples for smoke tests)
 
 Draw the tabletop grid over quarry-vtt.png with arena_grid.py.
@@ -63,10 +64,19 @@ def render(name, cam, width, height, samples, filename, threshold=None):
 def vtt_tiles(size, samples):
     """Render the map as four saved tiles, then join them.
 
+    Cycles skips the denoiser on border crops, and OpenImageDenoise runs out of
+    room on a full 4096 px frame here. So each quarter is a whole frame of its
+    own: the straight-down orthographic camera covers half the width and half
+    the height, and moves to the quarter. Every tile is denoised as it renders.
     Each tile stays on disk, so a stopped run starts at the tile it reached.
     """
     width, height = size, size // 2
     half_w, half_h = width // 2, height // 2
+    cam = bpy.data.objects["cam_vtt"]
+    full_scale = cam.data.ortho_scale
+    home = cam.location.copy()
+    wpp = full_scale / width            # metres per pixel in the full frame
+    cam.data.ortho_scale = full_scale / 2.0
     tiles = []
     for row in (0, 1):
         for col in (0, 1):
@@ -75,15 +85,13 @@ def vtt_tiles(size, samples):
             if os.path.exists(path) and os.path.getsize(path) > 100000:
                 print("VTT tile kept", name)
             else:
-                scene.render.use_border = True
-                scene.render.use_crop_to_border = True
-                scene.render.border_min_x = col / 2.0
-                scene.render.border_max_x = (col + 1) / 2.0
-                scene.render.border_min_y = row / 2.0
-                scene.render.border_max_y = (row + 1) / 2.0
-                render("vtt", "cam_vtt", width, height, samples, name, 0.02)
+                cam.location = (home.x + (col - 0.5) * half_w * wpp,
+                                home.y + (row - 0.5) * half_h * wpp,
+                                home.z)
+                render("vtt", "cam_vtt", half_w, half_h, samples, name, 0.02)
             tiles.append((row, col, path))
-    scene.render.use_border = False
+    cam.location = home
+    cam.data.ortho_scale = full_scale
 
     canvas = np.zeros((height, width, 4), dtype=np.float32)
     for row, col, path in tiles:
@@ -107,8 +115,7 @@ def vtt_tiles(size, samples):
 if mode == "vtt":
     size = int(os.environ.get("QUARRY_RES", "4096"))
     samples = int(os.environ.get("QUARRY_SAMPLES", "48"))
-    # The denoiser fails at this size on this machine, so this shot stays undenoised.
-    scene.cycles.use_denoising = False
+    scene.cycles.use_denoising = True
     scene.render.image_settings.color_depth = '8'
     vtt_tiles(size, samples)
 elif mode == "hero2k":

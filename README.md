@@ -25,7 +25,10 @@ suite, a north plaza and a gatehouse whose passage steps down into the bowl.
   presentation hero (2048 px, 112 samples) to `arena-hero-2k.png`; `ARENA_RES` and
   `ARENA_SAMPLES` override its size and sample count.
 - `arena_shots.py -- vtt` renders the tabletop map: straight down, framed on the
-  precinct, 4096 px and 8-bit, so one 5 ft square is exactly 100 px.
+  precinct, 4096 px, denoised and 8-bit, so one 5 ft square is exactly 100 px.
+  Cycles skips the denoiser on border crops and OpenImageDenoise fails on a full
+  4096 px frame here, so the map renders as four quarters; each quarter is a
+  whole 2048 px frame with a half-size orthographic camera moved onto it.
 - `arena_grid.py` — draws a uniform mid-grey grid over a top-down render, centred
   with equal margins (`arena-vtt.png` becomes `arena-vtt-grid.png`).
 - `arena_jpeg.py` — turns a rendered PNG into a chat-sized JPEG (long edge 1400 px).
@@ -60,8 +63,8 @@ build from the ring court and does not touch it.
   in radius and 2.9 m deep.
 - `quarry_shots.py` — the renders, same modes as `arena_shots.py`: `-- quick`,
   `-- full`, `-- hero2k`, and `-- vtt` for the tabletop map. `vtt` writes 4096 by 2048
-  at 48 samples, so one 5 ft square is exactly 100 px; it uses the same four saved
-  tiles and joins them, so a stopped run resumes.
+  at 48 samples, denoised, so one 5 ft square is exactly 100 px; it renders the same
+  four saved quarter-frames as the ring court and joins them, so a stopped run resumes.
 - `arena_grid.py`, `arena_jpeg.py` and `arena_compress.py` serve both scenes: the grid
   and the JPEG copies are made from the PNG, not from a second render.
 
@@ -117,10 +120,16 @@ Cycles CPU rendering; the hero renders take a couple of minutes each.
 
 ## Viewing the gallery
 
-Open `files/index.html` in a browser. Serve the folder over HTTP if the GLB download
-or the model viewer misbehaves from a local file:
+Open `files/index.html` in a browser (it links to the ring court and the quarry court
+at the top). Serve the folder over HTTP if the GLB download or the model viewer
+misbehaves from a local file:
 
     cd files && python3 -m http.server 3000
+
+The same gallery is public at https://dungeon-town-galleries-9p311o-preview.freebuff.site
+(the index page, both courts, the 3D viewer and the downloads). It is a Freebuff
+site: the deploy manifest is `site/manifest.json`, the site id is in
+`site/site-id.txt`, and `site/assets` holds links to the files the pages use.
 
 ## Conventions
 
