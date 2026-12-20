@@ -13,6 +13,8 @@ import { helterRideCourse, tunnelRideCourse, helterRidePose, rideProgress } from
 import { wreckLayout } from "../src/wrecks.js";
 import { existsSync, readFileSync } from "node:fs";
 import { WORLDSMITH_PARTS, BASELINE_TEMPLATE, worldsmithPack } from "../src/worldsmith.js";
+import { NEW_LEVEL, roomById, crossingFor, routeIsLinked, newLevelSummary } from "../src/newLevel.js";
+import { layoutRooms, layoutCrossings } from "../src/newLevelBuild.js";
 import {
   RING,
   SECTIONS,
@@ -605,4 +607,107 @@ test("every WorldSmith part has a saved generator copy with a prompt and the bas
   assert.equal(pack.parts.length, WORLDSMITH_PARTS.length);
   assert.ok(BASELINE_TEMPLATE.graphics.every((g) => existsSync(g)), "a baseline still is missing");
   assert.ok(pack.parts.some((p) => p.status === "draft-unapproved"), "the draft expansion is not marked");
+});
+
+/* ------------------------------------------- the new level from WorldSmith */
+
+test("the new level maps the five WorldSmith scenes onto the ten map rooms", () => {
+  const L = NEW_LEVEL;
+  assert.equal(L.status, "draft-unapproved");
+  assert.equal(L.rooms.length, 10);
+  assert.equal(L.scenes.length, 5);
+  assert.equal(L.entry, 1);
+  const ids = L.rooms.map((r) => r.id).sort((a, b) => a - b);
+  assert.deepEqual(ids, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  // round rooms: 7, 8 and 9, as drawn on the WorldSmith PNG
+  for (const r of L.rooms) {
+    assert.equal(r.shape, [7, 8, 9].includes(r.id) ? "circle" : "square", `room ${r.id} shape`);
+    assert.ok(r.title && r.scene >= 1 && r.scene <= 5, `room ${r.id} has no title or scene`);
+    // links are symmetric and point at real rooms
+    for (const n of r.links) {
+      assert.ok(roomById(n).links.includes(r.id), `link ${r.id}-${n} is one-way`);
+    }
+  }
+  // the map is one connected level from the entry stairs
+  const seen = new Set([L.entry]);
+  const queue = [L.entry];
+  while (queue.length) {
+    const id = queue.shift();
+    for (const n of roomById(id).links) if (!seen.has(n)) (seen.add(n), queue.push(n));
+  }
+  assert.equal(seen.size, 10, "the map is not connected from room 1");
+  // every scene owns rooms and every room belongs to a scene
+  for (const s of L.scenes) {
+    assert.ok(s.title && s.objective && s.rooms.length > 0, `scene ${s.id} is incomplete`);
+    for (const rid of s.rooms) assert.equal(roomById(rid).scene, s.id, `room ${rid} scene mismatch`);
+  }
+  assert.deepEqual(L.scenes.flatMap((s) => s.rooms).sort((a, b) => a - b), ids);
+  // the walk starts at the entry, uses only links, and meets the scenes in order
+  assert.equal(routeIsLinked(), true);
+  assert.equal(L.route[0], L.entry);
+  const order = [];
+  for (const rid of L.route) {
+    const sc = roomById(rid).scene;
+    if (!order.includes(sc)) order.push(sc);
+  }
+  assert.deepEqual(order, [1, 2, 3, 4, 5]);
+  // the five scenes are the WorldSmith session scenes, with scenes 2 and 4 complete
+  assert.ok(L.scenes[1].title.includes("Fighting Bowl") && L.scenes[1].features.length >= 3);
+  assert.ok(L.scenes[3].title.includes("Klownlock Gate") && L.scenes[3].features.length >= 3);
+});
+
+test("every link between rooms is a crossing, never a walk", () => {
+  const edges = new Map();
+  for (const r of NEW_LEVEL.rooms) {
+    for (const n of r.links) {
+      const key = [r.id, n].sort((a, b) => a - b).join("-");
+      edges.set(key, true);
+    }
+  }
+  assert.equal(NEW_LEVEL.crossings.length, edges.size, "one crossing per map link");
+  const kinds = new Set();
+  for (const key of edges.keys()) {
+    const [a, b] = key.split("-").map(Number);
+    const c = crossingFor(a, b);
+    assert.equal(c, crossingFor(b, a));
+    assert.ok(["plank", "spring", "slide", "chute", "coaster"].includes(c.kind), `bad kind ${c.kind}`);
+    assert.ok(c.name && c.note, `crossing ${c.id} needs a name and a note`);
+    kinds.add(c.kind);
+  }
+  for (const kind of ["plank", "spring", "slide", "chute", "coaster"]) {
+    assert.ok(kinds.has(kind), `no ${kind} crossing is used`);
+  }
+  // the 3D layout gives every crossing a real gap over the pit
+  const rooms = layoutRooms();
+  assert.equal(rooms.length, 10);
+  for (const c of layoutCrossings(rooms)) {
+    assert.ok(c.gap > 1.0, `${c.id} has no pit gap (${c.gap.toFixed(2)} m)`);
+    assert.ok(Number.isFinite(c.start.x) && Number.isFinite(c.end.z));
+  }
+});
+
+test("the WorldSmith session and map outputs are saved, scenes 2 and 4 included", () => {
+  const sessionFile = "worldsmith/sessions/riverwatch-big-top-key.md";
+  assert.equal(existsSync(sessionFile), true, "the session text is missing");
+  const text = readFileSync(sessionFile, "utf8");
+  assert.ok(text.includes("Riverwatch Scrapring: Big-Top Key, Small-Time Terror"));
+  for (const n of [1, 2, 3, 4, 5]) {
+    assert.ok(new RegExp(`^### Scene ${n}:`, "m").test(text), `scene ${n} heading is missing`);
+  }
+  // the bodies that were missing before are saved too
+  assert.ok(text.includes("Under the Grand Top, the crowd wants blood"));
+  assert.ok(text.includes("A riddle with teeth"));
+  assert.ok(text.includes("Ringmaster Bolo Vane") && text.includes("Klown Heraldo"));
+  // the map PNG is a real PNG of the size the level data expects
+  const png = readFileSync("worldsmith/maps/riverwatch-scrapring-klown-keep-run.png");
+  assert.equal(png.subarray(1, 4).toString("ascii"), "PNG");
+  assert.equal(png.readUInt32BE(16), NEW_LEVEL.image.w);
+  assert.equal(png.readUInt32BE(20), NEW_LEVEL.image.h);
+  assert.equal(existsSync("worldsmith/maps/README.md"), true, "the map notes are missing");
+  // the summary is in the level file
+  const sum = newLevelSummary();
+  assert.equal(sum.format, "riverwatch-new-level/1");
+  assert.equal(sum.rooms.length, 10);
+  assert.equal(sum.scenes.length, 5);
+  assert.equal(sum.route.length, NEW_LEVEL.route.length);
 });

@@ -286,6 +286,19 @@ are marked coming soon and no public API was found, so the copies hold the
 prompts and settings. Draft parts are marked `draft-unapproved` and wait for
 approval before they join the base park.
 
+### The new draft level from WorldSmith
+
+`/new-level.html` is a new draft level assembled from two live WorldSmith outputs saved under `worldsmith/`:
+
+- the Session "Riverwatch Scrapring: Big-Top Key, Small-Time Terror" with all five scenes (`worldsmith/sessions/riverwatch-big-top-key.md`), and
+- the 10-room procgen map (`worldsmith/maps/riverwatch-scrapring-klown-keep-run.png`, settings and room links in `worldsmith/maps/README.md`).
+
+`src/newLevel.js` holds the level data: the 10 rooms in map pixels, their links, the five scenes and the 18-step walk through the map (route 1 → 3 → 6 → 3 → 1 → 2 → 4 → 8 → 4 → 2 → 5 → 2 → 1 → 3 → 7 → 10 → 7 → 9). `status: "draft-unapproved"`; it is added beside the built park, which is unchanged. The HUD of the park has a "New level draft (WorldSmith)" link to it, and `levelData.draftLevel` carries the same summary.
+
+`src/newLevelBuild.js` builds the level in 3D. Each room is a group of 3–5 buildings on an island in a spiked pit, with a neon rim, a fence round the island and a door frame, lintel and room sign at every crossing. A player cannot walk from one island to the next: every map link is its own crossing — boards over the pit (`plank`), spring launch pads (`spring`), a striped funhouse tube (`slide`), a ribbed service chute (`chute`), or a short neon coaster track (`coaster`). The page also shows the WorldSmith map PNG with the room markers and scene colours, the room details, the walk, and the five scene cards with the read-aloud text, features, monsters, NPCs, traps, puzzles and loot from the session. Click a room or building in 3D, a marker on the map, or a step of the walk to select it.
+
+The session says the Warden Morale save repeats at the start of each klown turn; the built park repeats it at the end of each 6 s turn. This difference is noted in the draft.
+
 ### Slow motion
 
 Park motion runs on the same 24 s loop (`src/motion.js`), with whole turns or a
