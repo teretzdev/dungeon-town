@@ -7,6 +7,9 @@ This folder makes the level usable with [worldsmith.io](https://www.worldsmith.i
 - `parts.json` — the whole level as parts: id, name, kind, WorldSmith generator, anchor on the pad, size, strange-scale note, prompt and status. Format `riverwatch-worldsmith/1`.
 - `generators/<part-id>.md` — a saved copy of the generator recipe for each part: the WorldSmith generator link, settings, the baseline template, the prompt, and a place for the output.
 - `ATTRACTIONS.md` — the list of every attraction and everything going on in the park.
+- `sessions/riverwatch-big-top-key.md` — the live WorldSmith Session output, all five scenes: "Riverwatch Scrapring: Big-Top Key, Small-Time Terror" (saved to My Creations on 2026-12-20).
+- `maps/riverwatch-scrapring-klown-keep-run.png` — the live WorldSmith procgen map download: 10 numbered rooms, rooms 7, 8 and 9 round, entry stairs at room 1. `maps/README.md` lists the settings and the room links.
+- `src/newLevel.js` — the new draft level: the 5 session scenes and 10 map rooms, with a crossing type for every link (planks, spring pads, funhouse tube, service chute, coaster track). Built in 3D by `src/newLevelBuild.js` on `/new-level.html`.
 - `src/worldsmith.js` — the source these files are written from. `npm run worldsmith` rewrites them.
 
 ## Status and the approval rule
