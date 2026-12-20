@@ -13,7 +13,7 @@ import { helterRideCourse, tunnelRideCourse, helterRidePose, rideProgress } from
 import { wreckLayout } from "../src/wrecks.js";
 import { existsSync, readFileSync } from "node:fs";
 import { WORLDSMITH_PARTS, BASELINE_TEMPLATE, worldsmithPack } from "../src/worldsmith.js";
-import { NEW_LEVEL, roomById, crossingFor, routeIsLinked, newLevelSummary } from "../src/newLevel.js";
+import { NEW_LEVEL, roomById, crossingFor, routeIsLinked, newLevelSummary, roomSign } from "../src/newLevel.js";
 import { layoutRooms, layoutCrossings } from "../src/newLevelBuild.js";
 import {
   RING,
@@ -656,6 +656,17 @@ test("the new level maps the five WorldSmith scenes onto the ten map rooms", () 
   assert.ok(L.scenes[3].title.includes("Klownlock Gate") && L.scenes[3].features.length >= 3);
 });
 
+test("every room carries a 3D board with its scene name and objective", () => {
+  for (const room of NEW_LEVEL.rooms) {
+    const sign = roomSign(room.id);
+    const scene = NEW_LEVEL.scenes.find((s) => s.id === room.scene);
+    assert.equal(sign.scene, room.scene);
+    assert.equal(sign.title, scene.title, `room ${room.id} board title`);
+    assert.equal(sign.objective, scene.objective, `room ${room.id} board objective`);
+    assert.ok(sign.title.length > 5 && sign.objective.length > 20);
+  }
+});
+
 test("every link between rooms is a crossing, never a walk", () => {
   const edges = new Map();
   for (const r of NEW_LEVEL.rooms) {
@@ -676,6 +687,14 @@ test("every link between rooms is a crossing, never a walk", () => {
   }
   for (const kind of ["plank", "spring", "slide", "chute", "coaster"]) {
     assert.ok(kinds.has(kind), `no ${kind} crossing is used`);
+  }
+  // every room gets a marker kind list and at least one linked crossing
+  for (const r of NEW_LEVEL.rooms) {
+    assert.ok(r.links.length > 0, `room ${r.id} has no crossing`);
+    for (const n of r.links) {
+      const k = crossingFor(r.id, n).kind;
+      assert.ok(["plank", "spring", "slide", "chute", "coaster"].includes(k));
+    }
   }
   // the 3D layout gives every crossing a real gap over the pit
   const rooms = layoutRooms();

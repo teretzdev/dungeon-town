@@ -1,6 +1,8 @@
 import mapUrl from "../worldsmith/maps/riverwatch-scrapring-klown-keep-run.png?url";
 import { NEW_LEVEL, roomById, sceneById, crossingFor } from "./newLevel.js";
-import { createNewLevelView } from "./newLevelBuild.js";
+import { createNewLevelView, KIND_CSS } from "./newLevelBuild.js";
+
+const KIND_SHORT = { plank: "planks", spring: "spring", slide: "tube", chute: "chute", coaster: "coaster" };
 
 let view;
 
@@ -29,7 +31,7 @@ const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
 /* ------------------------------------------------------------ the lede */
 
 const lede = document.getElementById("nlLede");
-lede.textContent = `${NEW_LEVEL.tagline} A new 3D level built from the live WorldSmith session (5 scenes) and the live WorldSmith procgen map (10 rooms). The rooms are groups of buildings on islands in a spiked pit. You cannot walk between them: every link is a crossing — planks, spring pads, a funhouse tube, a coaster track or a service chute. Select a room to highlight its crossings, then click a crossing or its Cross button to ride across. Use Walk the route to ride the whole 18-step map walk. Each island has fences with a door frame and sign at every crossing. Status: draft-unapproved. The built park does not change.`;
+lede.textContent = `${NEW_LEVEL.tagline} A new 3D level built from the live WorldSmith session (5 scenes) and the live WorldSmith procgen map (10 rooms). The rooms are groups of buildings on islands in a spiked pit. You cannot walk between them: every link is a crossing — planks, spring pads, a funhouse tube, a coaster track or a service chute. Every island carries a large board with its scene name and objective, and every crossing has a floating badge with its type. Select a room to highlight its crossings, then click a crossing or its Cross button to ride across. Use Walk the route to ride the whole 18-step map walk. On the WorldSmith map the crossing types are drawn between the room markers. Status: draft-unapproved. The built park does not change.`;
 
 /* ------------------------------------------------------- the map toggle */
 
@@ -48,20 +50,56 @@ const mapWrap = document.getElementById("nlMap");
 const mapImg = h("img", { class: "nl-map-img", src: mapUrl, alt: "WorldSmith procgen map: ten numbered rooms, rooms 7, 8 and 9 round, entry stairs at room 1", draggable: "false" });
 mapWrap.append(mapImg);
 
+// crossing lines and their type labels over the map, so the whole route reads at a glance
+const SVG_NS = "http://www.w3.org/2000/svg";
+const svgEl = (tag, attrs = {}, text) => {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const mapSvg = svgEl("svg", { viewBox: `0 0 ${IW} ${IH}`, class: "nl-map-svg", "aria-hidden": "true" });
+for (const c of NEW_LEVEL.crossings) {
+  const a = roomById(c.from);
+  const b = roomById(c.to);
+  const colour = KIND_CSS[c.kind];
+  const line = svgEl("line", {
+    x1: a.x,
+    y1: a.y,
+    x2: b.x,
+    y2: b.y,
+    stroke: colour,
+    "stroke-width": 9,
+    "stroke-linecap": "round",
+  });
+  if (c.kind === "spring") line.setAttribute("stroke-dasharray", "4 20");
+  if (c.kind === "coaster") line.setAttribute("stroke-dasharray", "24 12");
+  mapSvg.append(line);
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  mapSvg.append(svgEl("text", { x: mx, y: my, "text-anchor": "middle", "dominant-baseline": "middle", fill: colour, class: "nl-map-kind" }, KIND_SHORT[c.kind].toUpperCase()));
+}
+mapWrap.append(mapSvg);
+
 const markers = new Map();
 for (const room of NEW_LEVEL.rooms) {
   const colour = SCENE_COLOURS[room.scene];
+  const kinds = room.links.map((n) => KIND_SHORT[crossingFor(room.id, n).kind]).join(" · ");
   const marker = h(
     "button",
     {
       type: "button",
       class: "nl-marker",
-      title: `Room ${room.id} · ${room.title}`,
-      "aria-label": `Room ${room.id}: ${room.title}. Scene ${room.scene}.`,
+      title: `Room ${room.id} · ${room.title} · crossings: ${kinds}`,
+      "aria-label": `Room ${room.id}: ${room.title}. Scene ${room.scene}. Crossings: ${kinds}.`,
       style: `left:${pct(room.x, IW)};top:${pct(room.y, IH)};--sc:${colour}`,
       onclick: () => selectRoom(room.id),
     },
-    [h("span", { class: "nl-marker-scene", text: `S${room.scene}` }), h("span", { class: "nl-marker-num", text: String(room.id) })],
+    [
+      h("span", { class: "nl-marker-scene", text: `S${room.scene}` }),
+      h("span", { class: "nl-marker-num", text: String(room.id) }),
+      h("span", { class: "nl-marker-links", text: kinds }),
+    ],
   );
   mapWrap.append(marker);
   markers.set(room.id, marker);
@@ -69,8 +107,11 @@ for (const room of NEW_LEVEL.rooms) {
 
 const legend = document.getElementById("nlLegend");
 legend.append(
-  h("span", { text: "Marker: room number and scene (S1–S5)." }),
+  h("span", { text: "Marker: room number, scene (S1–S5) and crossing types from that room." }),
   ...NEW_LEVEL.scenes.map((s) => h("span", { class: "nl-legend-item", style: `--sc:${SCENE_COLOURS[s.id]}` }, [h("i", {}), `Scene ${s.id}`])),
+  ...Object.keys(KIND_SHORT).map((k) =>
+    h("span", { class: "nl-kind-key", style: `--sc:${KIND_CSS[k]}` }, [h("i", {}), KIND_SHORT[k]]),
+  ),
   h("span", { text: `Map: ${NEW_LEVEL.source.mapTitle} · ${NEW_LEVEL.source.mapSettings.layout} · rooms ${NEW_LEVEL.source.mapSettings.rooms} · ${NEW_LEVEL.source.mapSettings.circularChance} round rooms.` }),
 );
 

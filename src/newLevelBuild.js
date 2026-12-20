@@ -12,7 +12,7 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { NEW_LEVEL } from "./newLevel.js";
+import { NEW_LEVEL, sceneById, roomSign, crossingFor } from "./newLevel.js";
 
 /** Metres per map pixel. */
 export const SCALE = 0.11;
@@ -120,6 +120,93 @@ export function crossingPath(c) {
     }
   }
   return new THREE.CatmullRomCurve3(pts);
+}
+
+export const KIND_WORD = { plank: "PLANKS", spring: "SPRING PADS", slide: "TUBE", chute: "CHUTE", coaster: "COASTER" };
+export const KIND_CSS = { plank: "#e09a52", spring: "#ffd66b", slide: "#22e6ff", chute: "#d6cff0", coaster: "#ff2fb4" };
+
+function wrapLines(ctx, text, maxWidth) {
+  const words = String(text).split(/\s+/);
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = w;
+    } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** A large board for one island: the scene name and its objective. */
+function sceneBoardTexture(sign) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  const colour = SCENE_CSS[sign.colour];
+  ctx.fillStyle = "#0d0a16";
+  ctx.fillRect(0, 0, 1024, 512);
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, 1004, 492);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = colour;
+  ctx.font = "bold 32px ui-monospace, Menlo, Consolas, monospace";
+  ctx.fillText(`ROOM ${sign.room} · SCENE ${sign.scene}`, 42, 32);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 54px Georgia, serif";
+  let y = 80;
+  for (const line of wrapLines(ctx, sign.title.toUpperCase(), 940).slice(0, 2)) {
+    ctx.fillText(line, 42, y);
+    y += 60;
+  }
+  ctx.fillStyle = colour;
+  ctx.fillRect(42, y + 4, 940, 4);
+  y += 26;
+  ctx.fillStyle = "#ece6da";
+  ctx.font = "33px Georgia, serif";
+  for (const line of wrapLines(ctx, sign.objective, 940).slice(0, 4)) {
+    ctx.fillText(line, 42, y);
+    y += 40;
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** A floating badge over a crossing: its kind, name and room pair. */
+function crossingLabelTexture(c) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "rgba(13, 10, 22, 0.9)";
+  ctx.fillRect(0, 0, 512, 192);
+  ctx.strokeStyle = KIND_CSS[c.kind];
+  ctx.lineWidth = 9;
+  ctx.strokeRect(5, 5, 502, 182);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = KIND_CSS[c.kind];
+  ctx.font = "bold 70px Georgia, serif";
+  ctx.fillText(KIND_WORD[c.kind], 256, 76);
+  ctx.fillStyle = "#ece6da";
+  let size = 40;
+  ctx.font = `bold ${size}px Georgia, serif`;
+  const sub = `${c.name} · ${c.from}–${c.to}`;
+  while (ctx.measureText(sub).width > 478 && size > 22) {
+    size -= 2;
+    ctx.font = `bold ${size}px Georgia, serif`;
+  }
+  ctx.fillText(sub, 256, 148);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function signTexture(text, sub, colour) {
@@ -271,6 +358,25 @@ export function buildNewLevelGroup() {
 
     // buildings: a group of 3-5 on each island
     addBuildings(g, room, doors, { platformMat, roofMat, woodMat });
+
+    // a big readable board in 3D: scene name and objective, facing south so the
+    // overview and the room camera both read it
+    const sign = roomSign(room.id);
+    const boardY = room.id === 10 ? 14.8 : 12.4;
+    const boardZ = room.wz - room.hz + 1.2;
+    const board = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 8),
+      new THREE.MeshBasicMaterial({ map: sceneBoardTexture(sign), side: THREE.DoubleSide }),
+    );
+    board.position.set(room.wx, boardY, boardZ);
+    board.name = `scene-board room ${room.id}`;
+    board.userData.roomId = room.id;
+    g.add(board);
+    for (const sd of [-1, 1]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, boardY - 4, 6), postMat);
+      leg.position.set(room.wx + sd * 5.6, (boardY - 4) / 2, boardZ - 0.18);
+      g.add(leg);
+    }
   }
 
   /* ------------------------------------------------------- the crossings */
@@ -283,6 +389,7 @@ export function buildNewLevelGroup() {
     const colour = SCENE_COLOUR[c.a.scene];
     const ctx = { woodMat, postMat, neon, colour };
     g.userData.crossingId = c.id;
+    g.userData.kind = c.kind;
     if (c.kind === "plank") addPlank(g, c, ctx);
     else if (c.kind === "spring") addSpring(g, c, ctx);
     else if (c.kind === "slide") addSlide(g, c, ctx, 2.6, 1.15);
@@ -306,6 +413,27 @@ export function buildNewLevelGroup() {
     }
     g.add(dots);
     crossingDots.set(c.id, dots);
+
+    // a floating badge over the crossing: kind, name and room pair
+    const mid = between(c, 0.5);
+    const labelY = { plank: 5.2, spring: 10.4, slide: 5.8, chute: 5.6, coaster: 10.2 }[c.kind] || 6;
+    const label = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: crossingLabelTexture(c), transparent: true, depthWrite: false }),
+    );
+    label.position.set(mid.x, labelY, mid.z);
+    label.scale.set(9, 3.4, 1);
+    label.name = `crossing-label ${c.id}`;
+    g.add(label);
+  }
+
+  // verify every room's board sign uses its scene title and objective
+  for (const r of rooms) {
+    const sign = roomSign(r.id);
+    const scene = sceneById(r.scene);
+    if (sign.title !== scene.title || sign.objective !== scene.objective) {
+      throw new Error(`room ${r.id} sign does not match scene ${r.scene}`);
+    }
+    crossingFor(r.id, r.links[0]);
   }
 
   return { root, rooms: roomGroups, crossings, crossingDots, sceneColours: SCENE_CSS, roomColours: SCENE_CSS };
@@ -846,9 +974,10 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   function focusRoom(id) {
     const r = byId.get(id);
     if (!r) return;
-    goalTarget.set(r.wx, 2.2, r.wz);
-    const side = r.wz > 20 ? 1 : -1;
-    goalPos.set(r.wx + 12, 20, r.wz - side * 26);
+    // always stand south of the island so the scene board (on the north edge,
+    // facing south) reads the right way round and fills the top of the frame
+    goalTarget.set(r.wx, 6.2, r.wz - 2);
+    goalPos.set(r.wx + 8, 24, r.wz + 36);
   }
 
   /** Show the guide dots of every crossing that touches this room. */

@@ -445,6 +445,13 @@ export function sceneById(id) {
   return scene;
 }
 
+/** The sign text for a room: its scene name and the scene objective. */
+export function roomSign(id) {
+  const room = roomById(id);
+  const scene = sceneById(room.scene);
+  return { room: room.id, scene: scene.id, title: scene.title, objective: scene.objective, colour: room.scene };
+}
+
 /** True when every step of a route joins two rooms of the map. */
 export function routeIsLinked(route = NEW_LEVEL.route) {
   for (let i = 0; i < route.length - 1; i++) {
