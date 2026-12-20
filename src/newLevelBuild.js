@@ -239,6 +239,16 @@ export function buildNewLevelGroup() {
   const rooms = layoutRooms();
   const byId = new Map(rooms.map((r) => [r.id, r]));
   const crossings = layoutCrossings(rooms);
+  // centre of the room cluster: every island faces its landmark and board away
+  // from this point, so the room camera can stand outside the cluster
+  const cxAvg = rooms.reduce((s, r) => s + r.wx, 0) / rooms.length;
+  const czAvg = rooms.reduce((s, r) => s + r.wz, 0) / rooms.length;
+  const outward = (room) => {
+    const dx = room.wx - cxAvg;
+    const dz = room.wz - czAvg;
+    const len = Math.hypot(dx, dz) || 1;
+    return { x: dx / len, z: dz / len };
+  };
 
   const platformMat = new THREE.MeshStandardMaterial({ color: 0x24212b, roughness: 0.92 });
   const fenceMat = new THREE.MeshStandardMaterial({ color: 0x424854, roughness: 0.55, metalness: 0.45 });
@@ -356,25 +366,44 @@ export function buildNewLevelGroup() {
       addDoor(g, room, door, colour, { postMat, neonMat });
     }
 
-    // buildings: a group of 3-5 on each island
-    addBuildings(g, room, doors, { platformMat, roofMat, woodMat });
+    // landmark: one clear feature on each island, with its front turned to
+    // face away from the centre of the level
+    const out = outward(room);
+    const faceRy = Math.atan2(out.x, out.z);
+    const before = g.children.length;
+    addLandmarks(g, room, doors, { platformMat, roofMat, woodMat });
+    if (Math.abs(faceRy) > 0.01) {
+      const m = new THREE.Matrix4()
+        .makeTranslation(room.wx, 0, room.wz)
+        .multiply(new THREE.Matrix4().makeRotationY(faceRy))
+        .multiply(new THREE.Matrix4().makeTranslation(-room.wx, 0, -room.wz));
+      for (let i = before; i < g.children.length; i++) g.children[i].applyMatrix4(m);
+    }
 
-    // a big readable board in 3D: scene name and objective, facing south so the
-    // overview and the room camera both read it
+    // a big readable board in 3D: scene name and objective, on the outward edge
+    // of the island, made of two back-to-back faces so it reads from any side
     const sign = roomSign(room.id);
-    const boardY = room.id === 10 ? 14.8 : 12.4;
-    const boardZ = room.wz - room.hz + 1.2;
-    const board = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 8),
-      new THREE.MeshBasicMaterial({ map: sceneBoardTexture(sign), side: THREE.DoubleSide }),
-    );
-    board.position.set(room.wx, boardY, boardZ);
-    board.name = `scene-board room ${room.id}`;
-    board.userData.roomId = room.id;
-    g.add(board);
+    const boardY = room.id === 10 ? 18.6 : 17.0;
+    const edgeR =
+      room.shape === "circle"
+        ? room.hx - 1.4
+        : Math.min(room.hx / Math.max(0.25, Math.abs(out.x)), room.hz / Math.max(0.25, Math.abs(out.z))) - 1.4;
+    const bx = room.wx + out.x * edgeR;
+    const bz = room.wz + out.z * edgeR;
+    const boardMat = new THREE.MeshBasicMaterial({ map: sceneBoardTexture(sign) });
+    for (const flip of [0, Math.PI]) {
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), boardMat);
+      const side = flip === 0 ? 0.07 : -0.07;
+      board.position.set(bx + out.x * side, boardY, bz + out.z * side);
+      board.rotation.y = faceRy + flip;
+      board.name = `scene-board room ${room.id}`;
+      board.userData.roomId = room.id;
+      g.add(board);
+    }
     for (const sd of [-1, 1]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, boardY - 4, 6), postMat);
-      leg.position.set(room.wx + sd * 5.6, (boardY - 4) / 2, boardZ - 0.18);
+      leg.position.set(bx + out.z * sd * 5.6 - out.x * 0.3, (boardY - 4) / 2, bz - out.x * sd * 5.6 - out.z * 0.3);
+      leg.userData.roomId = room.id;
       g.add(leg);
     }
   }
@@ -598,123 +627,529 @@ function addDoor(g, room, door, colour, mats) {
   g.add(signPostB);
 }
 
-/* -------------------------------------------------------------- buildings */
+/* -------------------------------------------------------------- landmarks */
 
-function addBuildings(g, room, doors, mats) {
-  const rnd = rngFor(1000 + room.id * 97);
-  const palette = WALL_COLOURS[room.scene];
+/**
+ * One clear landmark on every island, taken from the session, so each group
+ * reads at a glance from the overview: the north gate arch, the three dark
+ * tents, the fighting bowl under the Grand Top, the Crooked House, the
+ * tilted teacup, the spiked pits, the Klownlock Gate mouth, the Showground
+ * Big Top with the key, the Keep exit chute and the Klown Keep with the lime
+ * warden head. Small side stalls only fill the edges.
+ */
+function addLandmarks(g, room, doors, mats) {
   const neonMat = new THREE.MeshBasicMaterial({ color: SCENE_COLOUR[room.scene] });
-  const placed = [];
-  const want = 3 + (room.id % 3); // 3 to 5 buildings
+  const iron = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.5, metalness: 0.5 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1922, roughness: 0.65, metalness: 0.25 });
+  const cream = new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 0.45, side: THREE.DoubleSide });
+  const bone = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.6 });
+  const pink = new THREE.MeshStandardMaterial({ color: 0xff2fb4, roughness: 0.42, side: THREE.DoubleSide });
+  const cyan = new THREE.MeshStandardMaterial({ color: 0x22e6ff, roughness: 0.42, side: THREE.DoubleSide });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xff8a3d, roughness: 0.42, side: THREE.DoubleSide });
+  const lime = new THREE.MeshStandardMaterial({ color: 0xa6ff3d, emissive: 0x365a00, roughness: 0.45 });
+  const black = new THREE.MeshBasicMaterial({ color: 0x05050b });
+  const yellow = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd8a33c, roughness: 0.35, metalness: 0.7 });
+  const sand = new THREE.MeshStandardMaterial({ color: 0xd9b778, roughness: 0.9 });
+  const WX = room.wx;
+  const WZ = room.wz;
 
-  const inner = room.shape === "circle" ? room.hx - 2.9 : Math.min(room.hx, room.hz) - 2.9;
-  if (inner < 2) return;
-  for (let n = 0; n < 120 && placed.length < want; n++) {
-    const angle = rnd() * Math.PI * 2;
-    const rad = Math.sqrt(rnd()) * inner;
-    const cx = room.wx + Math.cos(angle) * rad;
-    const cz = room.wz + Math.sin(angle) * rad;
-    const w = 2.2 + rnd() * 1.7;
-    const d = 2.2 + rnd() * 1.7;
-    if (Math.hypot(cx - room.wx, cz - room.wz) + Math.hypot(w, d) / 2 > inner + 2.0) continue;
-    if (room.shape !== "circle" && (Math.abs(cx - room.wx) + w / 2 > room.hx - 1.2 || Math.abs(cz - room.wz) + d / 2 > room.hz - 1.2)) continue;
-    // keep the doorway lanes clear
-    let blocked = false;
-    for (const dr of doors) {
-      const ux = -(dr.z - room.wz);
-      const uz = dr.x - room.wx;
-      const len = Math.hypot(ux, uz) || 1;
-      const nx = ux / len;
-      const nz = uz / len;
-      const relX = cx - room.wx;
-      const relZ = cz - room.wz;
-      const along = relX * (dr.x - room.wx) + relZ * (dr.z - room.wz);
-      const lane = Math.abs(relX * nx + relZ * nz);
-      if (along > 0 && lane < 2.6 + Math.max(w, d) / 2) blocked = true;
-    }
-    if (blocked) continue;
-    if (placed.some((p) => Math.hypot(p.x - cx, p.z - cz) < (p.r + Math.hypot(w, d) / 2 + 0.7))) continue;
-    placed.push({ x: cx, z: cz, r: Math.hypot(w, d) / 2 });
-
-    const bg = new THREE.Group();
-    bg.position.set(cx, 0, cz);
-    bg.rotation.y = Math.round(rnd() * 3) * (Math.PI / 2) + (rnd() - 0.5) * 0.5;
-    const h = (room.id === 10 ? 3.6 : 2.4) + rnd() * (room.id === 10 ? 4.0 : 2.6);
-    const mat = new THREE.MeshStandardMaterial({
-      color: palette[Math.floor(rnd() * palette.length)],
-      roughness: 0.8,
+  const tag = (obj) => {
+    obj.traverse((o) => {
+      if (o.isMesh) o.userData.roomId = room.id;
     });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-    body.position.y = h / 2;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    body.userData.roomId = room.id;
-    bg.add(body);
-
-    if (rnd() < 0.65) {
-      const roofH = 1.3 + rnd() * 1.4;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(Math.hypot(w, d) / 2 * 1.12, roofH, 4), mats.roofMat);
-      cone.position.y = h + roofH / 2;
-      cone.rotation.y = Math.PI / 4;
-      cone.castShadow = true;
-      bg.add(cone);
-    } else {
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.22, d + 0.35), mats.roofMat);
-      slab.position.y = h + 0.11;
-      bg.add(slab);
+    return obj;
+  };
+  const add = (mesh, x, y, z, ry = 0) => {
+    mesh.position.set(x, y, z);
+    if (ry) mesh.rotation.y = ry;
+    mesh.userData.roomId = room.id;
+    g.add(mesh);
+    return mesh;
+  };
+  const boxM = (w, h, d, mat, x, y, z, ry = 0) => add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), x, y, z, ry);
+  const cyl = (rt, rb, h, mat, x, y, z, seg = 14) => add(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat), x, y, z);
+  const ball = (r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    const m = add(new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat), x, y, z);
+    m.scale.set(sx, sy, sz);
+    return m;
+  };
+  const cone = (r, h, mat, x, y, z, seg = 12) => add(new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat), x, y, z);
+  const ring = (r, tube, mat, x, y, z, flat = true) => {
+    const m = add(new THREE.Mesh(new THREE.TorusGeometry(r, tube, 8, 28), mat), x, y, z);
+    if (flat) m.rotation.x = Math.PI / 2;
+    return m;
+  };
+  const sign = (text, sub, colour, w, x, y, z, ry = 0) =>
+    add(
+      new THREE.Mesh(new THREE.PlaneGeometry(w, w * (160 / 512)), new THREE.MeshBasicMaterial({ map: signTexture(text, sub, colour), side: THREE.DoubleSide })),
+      x,
+      y,
+      z,
+      ry,
+    );
+  const post = (x, z, h, r = 0.14, mat = iron) => cyl(r, r, h, mat, x, h / 2, z, 6);
+  const flag = (x, y, z, mat, colour = 0xffffff) => {
+    post(x, z, y, 0.06, iron);
+    const f = add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.05), new THREE.MeshBasicMaterial({ color: colour })), x + 0.48, y - 0.3, z);
+    f.userData.roomId = room.id;
+    return f;
+  };
+  const stripes = (r, h, y, x, z, slices, matA, matB) => {
+    for (let i = 0; i < slices; i++) {
+      const geo = new THREE.ConeGeometry(r, h, 1, 1, true, (i / slices) * Math.PI * 2, (Math.PI * 2) / slices);
+      add(new THREE.Mesh(geo, i % 2 ? matA : matB), x, y + h / 2, z);
     }
+  };
 
-    // glowing windows on the two long faces
-    const winMat = rnd() < 0.5 ? neonMat : new THREE.MeshBasicMaterial({ color: 0xffe6a8 });
-    for (const sd of [-1, 1]) {
-      if (rnd() < 0.25) continue;
-      const rows = Math.max(1, Math.floor(h / 2));
-      for (let row = 0; row < rows; row++) {
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(w * (0.35 + rnd() * 0.3), 0.3, 0.06), winMat);
-        strip.position.set((rnd() - 0.5) * w * 0.3, 1.15 + row * 1.5, sd * (d / 2 + 0.03));
-        bg.add(strip);
+  switch (room.id) {
+    /* ---------------------------------------------------- 1 north gate */
+    case 1: {
+      // the north gate arch with its painted sign, flanked by ticket booths
+      for (const sd of [-1, 1]) {
+        boxM(1.5, 6.4, 1.7, iron, WX + sd * 4.0, 3.2, WZ - 2.2);
+        boxM(0.14, 5.2, 0.16, neonMat, WX + sd * 3.2, 3.0, WZ - 1.32);
+        // ticket booth
+        boxM(2.4, 2.8, 2.4, mats.woodMat, WX + sd * 6.4, 1.4, WZ + 0.6);
+        cone(2.1, 1.7, sd < 0 ? cyan : orange, WX + sd * 6.4, 3.65, WZ + 0.6, 4);
+        boxM(1.2, 0.9, 0.08, yellow, WX + sd * 6.4, 1.9, WZ + 1.84);
+        sign(sd < 0 ? "TICKETS" : "ENTRY", "keep your spleen inside", "#ffd24a", 2.2, WX + sd * 6.4, 4.9, WZ + 0.6);
       }
+      boxM(10.4, 1.1, 1.9, iron, WX, 6.7, WZ - 2.2);
+      boxM(10.8, 0.16, 2.0, neonMat, WX, 7.3, WZ - 2.2);
+      sign("WELCOME, WORTHLESS WANDERERS", "PLEASE REMAIN PANICKED", "#ffd24a", 10.6, WX, 9.0, WZ - 1.25);
+      post(WX - 5.1, WZ - 1.25, 8.2, 0.12);
+      post(WX + 5.1, WZ - 1.25, 8.2, 0.12);
+      // the turnstile turned weapon rack
+      for (const sd of [-1, 1]) cyl(0.12, 0.12, 1.5, iron, WX + sd * 1.3, 0.75, WZ + 1.4, 6);
+      for (const y of [0.5, 0.95, 1.4]) boxM(2.9, 0.09, 0.09, iron, WX, y, WZ + 1.4);
+      for (let i = 0; i < 4; i++) {
+        const spear = boxM(0.08, 2.2, 0.08, mats.woodMat, WX - 0.9 + i * 0.6, 1.15, WZ + 1.55, 0);
+        spear.rotation.z = 0.16;
+      }
+      break;
     }
-    g.add(bg);
-  }
 
-  // a landmark in key rooms
-  if (room.id === 3) {
-    // the fighting bowl: a neon ring in the middle of the hub
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.14, 6, 40), neonMat);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(room.wx, 0.12, room.wz);
-    g.add(ring);
-  }
-  if (room.id === 10) {
-    // the lime warden head on its pedestal at the back of the keep
-    const grp = new THREE.Group();
-    grp.position.set(room.wx, 0, room.wz + 4.2);
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.2, 2.2, 10), mats.postMat);
-    pedestal.position.y = 1.1;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(1.25, 14, 10), new THREE.MeshStandardMaterial({ color: 0xa6ff3d, emissive: 0x3f6b00, roughness: 0.5 }));
-    head.scale.set(1, 1.15, 1);
-    head.position.y = 3.5;
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0xff2fb4 }));
-    hat.position.y = 5.5;
-    grp.add(pedestal, head, hat);
-    grp.traverse((o) => (o.userData.roomId = 10));
-    g.add(grp);
-  }
-  if (room.id === 8) {
-    // the oversized key on its crate inside the big top room
-    const key = new THREE.Group();
-    key.position.set(room.wx, 2.6, room.wz);
-    const keyMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.26, 0.3), keyMat);
-    const bitA = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.8, 0.3), keyMat);
-    bitA.position.set(1.2, -0.45, 0);
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.18, 8, 18), keyMat);
-    bow.position.x = -1.65;
-    key.add(shaft, bitA, bow);
-    key.rotation.y = 0.6;
-    key.traverse((o) => (o.userData.roomId = 8));
-    g.add(key);
+    /* ------------------------------------------ 2 three dark tents */
+    case 2: {
+      const tents = [
+        { x: WX - 3.7, z: WZ - 1.7, r: 2.9, mat: cyan, name: "FORTUNE", sub: "fortuna stitch", colour: "#22e6ff" },
+        { x: WX + 0.5, z: WZ + 2.3, r: 2.5, mat: pink, name: "PRIZE", sub: "rigged games", colour: "#ff2fb4" },
+        { x: WX + 4.3, z: WZ - 1.4, r: 2.7, mat: orange, name: "REPAIR", sub: "illegal shortcuts", colour: "#ff8a3d" },
+      ];
+      for (const t of tents) {
+        cyl(t.r, t.r * 1.04, 2.1, dark, t.x, 1.05, t.z, 20);
+        cone(t.r * 1.16, t.r * 1.7, t.mat, t.x, 2.1 + (t.r * 1.7) / 2, t.z, 18);
+        ring(t.r * 1.12, 0.07, neonMat, t.x, 2.16, t.z);
+        ring(t.r * 0.5, 0.05, neonMat, t.x, 3.15, t.z);
+        flag(t.x, 2.1 + t.r * 1.7 + 1.0, t.z, t.mat, SCENE_COLOUR[room.scene]);
+        // dark door and the tent sign over it
+        boxM(t.r * 0.62, 1.7, 0.14, black, t.x, 0.9, t.z + t.r * 0.96);
+        sign(t.name, t.sub, t.colour, Math.min(3.4, t.r * 1.35), t.x, 2.5, t.z + t.r * 1.05);
+      }
+      // bunting between the tents
+      for (let i = 0; i < 7; i++) {
+        const m = add(new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.45, 4), [cyan, pink, orange][i % 3]), WX - 5.2 + i * 1.65, 3.4 + Math.sin((i / 6) * Math.PI) * 0.5, WZ - 3.6 + Math.abs(i - 3) * 0.5);
+        m.rotation.x = Math.PI;
+      }
+      break;
+    }
+
+    /* -------------------------------------- 3 fighting bowl + Grand Top */
+    case 3: {
+      const bx = WX;
+      const bz = WZ - 0.6;
+      // sand pit floor and three rising tiers of scrap benches
+      cyl(3.6, 3.6, 0.3, sand, bx, 0.15, bz, 30);
+      ring(3.7, 0.14, iron, bx, 0.34, bz);
+      for (let i = 0; i < 3; i++) {
+        const r = 4.5 + i * 1.05;
+        const tier = add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.34, 8, 40), iron), bx, 0.55 + i * 0.55, bz);
+        tier.scale.z = 0.86;
+        const glow = add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 6, 40), neonMat), bx, 0.9 + i * 0.55, bz);
+        glow.rotation.x = Math.PI / 2;
+        glow.scale.z = 0.86;
+      }
+      // eight masts, the striped Grand Top roof and the mirrored orb
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        cyl(0.12, 0.14, 9.4, iron, bx + Math.cos(a) * 6.0, 4.7, bz + Math.sin(a) * 6.0, 6);
+      }
+      stripes(6.4, 5.2, 9.4, bx, bz, 8, pink, orange);
+      ring(6.42, 0.12, neonMat, bx, 9.45, bz);
+      cyl(0.05, 0.05, 3.2, iron, bx, 10.6, bz, 5);
+      ball(0.95, new THREE.MeshStandardMaterial({ color: 0xcfe6ff, emissive: 0x224466, metalness: 0.8, roughness: 0.2 }), bx, 9.2, bz);
+      ring(1.25, 0.06, neonMat, bx, 9.2, bz);
+      // the crowd slogan on the sand
+      sign("HURT IS FUNNY FROM FAR AWAY", "the scrapring fighting bowl", "#ff8a3d", 6.2, bx, 1.4, bz + 5.1);
+      post(bx - 2.6, bz + 5.1, 1.4, 0.08);
+      post(bx + 2.6, bz + 5.1, 1.4, 0.08);
+      break;
+    }
+
+    /* ------------------------------------------------ 4 crooked house */
+    case 4: {
+      const hx = WX - 0.6;
+      const hz = WZ - 1.2;
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4b3a63, roughness: 0.75 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x1d1826, roughness: 0.7 });
+      const base = boxM(4.6, 3.6, 4.2, bodyMat, hx, 1.8, hz);
+      const mid = boxM(3.9, 3.2, 3.6, trimMat, hx + 0.2, 5.1, hz);
+      mid.rotation.z = 0.13;
+      mid.rotation.y = 0.22;
+      const top = boxM(3.0, 2.9, 3.0, bodyMat, hx - 0.25, 8.0, hz + 0.1);
+      top.rotation.z = -0.17;
+      top.rotation.y = -0.2;
+      const roof = boxM(3.9, 0.3, 3.6, mats.roofMat, hx - 0.35, 9.55, hz + 0.1);
+      roof.rotation.z = 0.16;
+      // wonky tower with a pink flag
+      const tower = boxM(2.0, 6.6, 2.0, trimMat, WX - 4.6, 3.3, WZ - 3.0);
+      tower.rotation.z = 0.14;
+      cone(1.75, 2.5, pink, WX - 3.9, 7.75, WZ - 3.0, 4);
+      flag(WX - 3.05, 10.2, WZ - 3.0, pink, 0xff2fb4);
+      // the clown face and door on the front
+      boxM(1.5, 2.4, 0.18, black, hx, 1.2, hz + 2.12);
+      const face = ball(1.25, cream, hx, 3.5, hz + 2.16, 1.05, 1, 0.3);
+      face.userData.roomId = room.id;
+      for (const sd of [-1, 1]) {
+        ball(0.22, black, hx + sd * 0.45, 3.72, hz + 2.5);
+        ball(0.09, new THREE.MeshBasicMaterial({ color: 0x22e6ff }), hx + sd * 0.45, 3.72, hz + 2.6);
+      }
+      ball(0.24, new THREE.MeshBasicMaterial({ color: 0xff2fb4 }), hx, 3.35, hz + 2.62);
+      const grin = add(new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.09, 6, 16, Math.PI), pink), hx, 3.25, hz + 2.5);
+      grin.rotation.z = Math.PI;
+      // long slide off the upper floor
+      const slideCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(hx + 2.2, 5.2, hz - 0.4),
+        new THREE.Vector3(hx + 4.6, 4.4, hz + 1.2),
+        new THREE.Vector3(hx + 5.5, 2.0, hz + 3.4),
+        new THREE.Vector3(hx + 4.4, 0.6, hz + 5.0),
+      ]);
+      const slide = add(new THREE.Mesh(new THREE.TubeGeometry(slideCurve, 30, 0.68, 10, false), cyan), 0, 0, 0);
+      slide.name = "crooked slide";
+      tag(slide);
+      sign("THE CROOKED HOUSE", "funhouse · crawlspace to the big top", "#22e6ff", 5.6, WX - 0.4, 11.0, WZ + 2.0);
+      post(WX - 3.0, WZ + 2.0, 10.2, 0.1);
+      post(WX + 2.2, WZ + 2.0, 10.2, 0.1);
+      break;
+    }
+
+    /* ----------------------------------------- 5 tilted teacup exchange */
+    case 5: {
+      const TX = WX - 0.6;
+      const TZ = WZ + 0.2;
+      // chipped saucer
+      cyl(4.1, 3.8, 0.34, cream, TX, 0.17, TZ, 28);
+      ring(4.0, 0.1, gold, TX, 0.36, TZ);
+      // the big cracked cup lying on its side, mouth toward the front-right
+      const cup = new THREE.Group();
+      cup.position.set(TX, 2.7, TZ - 1.0);
+      // tipped toward the front (outward) so the body, the dark inside, the
+      // gilt rim, the handle and the crack all read from the room camera
+      cup.rotation.set(0.62, 0, 0.2);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 1.6, 5.2, 26, 1, true), cream);
+      cup.add(body);
+      const bottom = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.12, 20), cream);
+      bottom.position.y = -2.55;
+      cup.add(bottom);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.18, 8, 30), gold);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 2.58;
+      cup.add(rim);
+      const inside = new THREE.Mesh(new THREE.CylinderGeometry(2.36, 2.36, 0.08, 24), new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: 0.9 }));
+      inside.position.y = 2.0;
+      cup.add(inside);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.28, 8, 18, Math.PI), cream);
+      handle.position.set(2.0, -0.2, 0);
+      handle.rotation.z = -Math.PI / 2;
+      cup.add(handle);
+      const crack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 0.14), dark);
+      crack.position.set(0.9, 0.2, 2.2);
+      crack.rotation.z = -0.25;
+      cup.add(crack);
+      // a teaspoon door bar across the mouth
+      const spoon = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2, 6), gold);
+      spoon.position.set(0, 2.7, 0.6);
+      spoon.rotation.z = 1.2;
+      cup.add(spoon);
+      tag(cup);
+      g.add(cup);
+      // the shop sign on posts beside the cup
+      sign("TILTED TEACUP EXCHANGE", "MAGS 'TEETH' VOLGRIN · SCENE 3", "#ff2fb4", 5.4, TX - 4.6, 6.4, WZ + 2.8);
+      post(TX - 6.7, WZ + 2.8, 5.8, 0.12);
+      post(TX - 2.5, WZ + 2.8, 5.8, 0.12);
+      ball(0.45, pink, TX - 4.6, 5.7, WZ + 2.8, 1, 1, 0.8);
+      break;
+    }
+
+    /* ----------------------------------------------- 6 spiked pits */
+    case 6: {
+      const rnd = rngFor(6006);
+      const pits = [
+        { x: WX - 3.8, z: WZ - 1.4, r: 1.8 },
+        { x: WX + 0.6, z: WZ + 1.6, r: 2.1 },
+        { x: WX + 4.4, z: WZ - 1.2, r: 1.6 },
+      ];
+      for (const p of pits) {
+        cyl(p.r, p.r, 0.07, black, p.x, 0.05, p.z, 24);
+        ring(p.r + 0.1, 0.14, new THREE.MeshBasicMaterial({ color: 0xff9a2e }), p.x, 0.1, p.z);
+        // painted smiley on a torn tarp ring
+        for (const sd of [-1, 1]) ball(0.16, black, p.x + sd * 0.55, 0.11, p.z + 0.3, 1, 0.25, 1);
+        const smile = add(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.07, 5, 12, Math.PI), new THREE.MeshBasicMaterial({ color: 0xff9a2e })), p.x, 0.12, p.z + 0.38);
+        smile.rotation.x = Math.PI / 2;
+        smile.rotation.z = Math.PI;
+        // bone spikes in the pit
+        for (let i = 0; i < 8; i++) {
+          const a = rnd() * Math.PI * 2;
+          const rr = rnd() * p.r * 0.66;
+          const h = 0.8 + rnd() * 0.9;
+          const spike = cone(0.16, h, bone, p.x + Math.cos(a) * rr, 0.08 + h / 2, p.z + Math.sin(a) * rr, 5);
+          spike.userData.roomId = room.id;
+        }
+      }
+      sign("SPIKED PIT", "KEEP BACK · DC 13 DEX SAVE", "#ff9a2e", 4.6, WX, 4.2, WZ + 4.9);
+      post(WX - 2.0, WZ + 4.9, 3.8, 0.11);
+      post(WX + 2.0, WZ + 4.9, 3.8, 0.11);
+      break;
+    }
+
+    /* ------------------------------------------ 7 the Klownlock Gate */
+    case 7: {
+      const GX = WX;
+      const GZ = WZ + 0.4;
+      // pillared gate with a huge painted mouth and rows of hinged teeth
+      for (const sd of [-1, 1]) {
+        boxM(1.5, 8.2, 1.7, iron, GX + sd * 4.3, 4.1, GZ - 0.4);
+        boxM(0.14, 6.8, 0.16, neonMat, GX + sd * 3.5, 4.0, GZ + 0.48);
+        cone(1.25, 1.5, pink, GX + sd * 4.3, 8.95, GZ - 0.4, 4);
+      }
+      // lips, dark throat and teeth
+      const lips = add(new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.62, 12, 44), pink), GX, 4.4, GZ + 0.6);
+      lips.scale.set(1.05, 0.66, 1);
+      const throat = add(new THREE.Mesh(new THREE.CircleGeometry(1, 32), black), GX, 4.4, GZ + 0.52);
+      throat.scale.set(2.9, 1.55, 1);
+      for (let i = 0; i < 7; i++) {
+        const tx = -2.1 + i * 0.7;
+        const topTooth = cone(0.24, 0.72, bone, GX + tx, 5.08, GZ + 0.86, 6);
+        topTooth.rotation.x = Math.PI;
+        cone(0.24, 0.72, bone, GX + tx, 3.72, GZ + 0.86, 6);
+      }
+      // yellow padlock in the middle of the bite
+      boxM(0.95, 0.8, 0.28, yellow, GX, 3.75, GZ + 1.0);
+      add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 6, 14, Math.PI), yellow), GX, 4.08, GZ + 1.0);
+      // lintel sign
+      sign("LAUGH TO ENTER. CRY TO REMAIN.", "THE KLOWNLOCK GATE · ANSWER: THE KEY", "#ff2fb4", 9.2, GX, 9.0, GZ + 0.4);
+      post(GX - 4.6, GZ + 0.4, 8.4, 0.12);
+      post(GX + 4.6, GZ + 0.4, 8.4, 0.12);
+      // the shadowy keep towers seen behind the gate
+      for (const [ox, oz, h, w] of [
+        [-1.2, -4.4, 9.4, 2.8],
+        [2.2, -5.0, 8.2, 2.4],
+      ]) {
+        boxM(w, h, w, dark, GX + ox, h / 2, WZ + oz);
+        boxM(w + 0.1, 0.16, w + 0.1, neonMat, GX + ox, h - 0.8, WZ + oz);
+        cone(w * 0.8, 1.8, dark, GX + ox, h + 0.9, WZ + oz, 4);
+      }
+      break;
+    }
+
+    /* ------------------------------------ 8 Showground Big Top + key */
+    case 8: {
+      const BX = WX - 1.2;
+      const BZ = WZ - 2.0;
+      // striped big top
+      cyl(4.6, 4.75, 3.4, new THREE.MeshStandardMaterial({ color: 0xd8c9a8, roughness: 0.8, side: THREE.DoubleSide }), BX, 1.7, BZ, 24);
+      cyl(4.64, 4.64, 0.95, new THREE.MeshBasicMaterial({ color: 0x3a1144 }), BX, 0.85, BZ, 24);
+      ring(4.68, 0.08, neonMat, BX, 1.35, BZ);
+      stripes(5.1, 4.8, 3.4, BX, BZ, 12, pink, cream);
+      ring(5.12, 0.14, neonMat, BX, 3.45, BZ);
+      flag(BX, 10.4, BZ, neonMat, SCENE_COLOUR[room.scene]);
+      // door flaps
+      boxM(2.1, 2.5, 0.16, black, BX, 1.3, BZ + 4.72);
+      const flapL = boxM(1.05, 2.5, 0.12, new THREE.MeshBasicMaterial({ color: 0xffe066 }), BX - 1.05, 1.3, BZ + 4.86);
+      flapL.rotation.y = 0.35;
+      const flapR = boxM(1.05, 2.5, 0.12, new THREE.MeshBasicMaterial({ color: 0xffe066 }), BX + 1.05, 1.3, BZ + 4.86);
+      flapR.rotation.y = -0.35;
+      // the oversized big-top key on a crate under a spotlight
+      const KX = WX + 3.9;
+      const KZ = WZ + 2.6;
+      boxM(2.0, 1.15, 1.7, mats.woodMat, KX, 0.58, KZ);
+      boxM(2.2, 0.12, 1.9, dark, KX, 1.2, KZ);
+      const key = new THREE.Group();
+      key.position.set(KX, 2.7, KZ);
+      key.rotation.set(0.1, 0.35, 0.14);
+      const kShaft = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.34, 0.38), yellow);
+      const kToothA = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.05, 0.38), yellow);
+      kToothA.position.set(1.6, -0.52, 0);
+      const kToothB = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.7, 0.38), yellow);
+      kToothB.position.set(1.02, -0.36, 0);
+      const kBow = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.24, 8, 20), yellow);
+      kBow.position.x = -2.3;
+      key.add(kShaft, kToothA, kToothB, kBow);
+      tag(key);
+      g.add(key);
+      // glow ring and a pale spotlight cone from above
+      ring(2.3, 0.1, yellow, KX, 0.09, KZ);
+      const spot = add(new THREE.Mesh(new THREE.ConeGeometry(2.5, 7.5, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.11, depthWrite: false })), KX, 5.6, KZ);
+      spot.name = "key spotlight";
+      sign("BIG-TOP KEY", "ON A CRATE UNDER A SPOTLIGHT", "#ffd24a", 4.2, KX, 4.5, KZ + 2.4);
+      post(KX - 1.7, KZ + 2.4, 4.1, 0.1);
+      post(KX + 1.7, KZ + 2.4, 4.1, 0.1);
+      break;
+    }
+
+    /* -------------------------------------- 9 Keep exit service chute */
+    case 9: {
+      const EX = WX - 1.6;
+      const EZ = WZ - 0.4;
+      // service tower with a round hatch and a ribbed chute down to the ground
+      boxM(4.4, 5.4, 4.4, dark, EX, 2.7, EZ);
+      boxM(4.5, 0.18, 4.5, neonMat, EX, 5.35, EZ);
+      boxM(4.5, 0.18, 4.5, neonMat, EX, 1.1, EZ);
+      // ladder up the side
+      for (const sd of [-1, 1]) boxM(0.09, 5.2, 0.09, iron, EX + 2.4, 2.6, EZ + 1.2 + sd * 0.45);
+      for (let i = 0; i < 6; i++) boxM(0.08, 0.08, 1.0, iron, EX + 2.4, 0.6 + i * 0.85, EZ + 1.2);
+      // hatch mouth
+      const hatch = add(new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.34, 10, 30), cream), EX, 2.7, EZ + 2.25);
+      const hole = add(new THREE.Mesh(new THREE.CircleGeometry(1, 28), black), EX, 2.7, EZ + 2.2);
+      hole.scale.setScalar(1.9);
+      ring(2.0, 0.1, neonMat, EX, 2.7, EZ + 2.5, false);
+      // ribbed chute from the hatch to the platform floor
+      const chute = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(EX, 2.7, EZ + 2.0),
+        new THREE.Vector3(EX + 0.6, 2.9, EZ + 4.4),
+        new THREE.Vector3(EX + 2.4, 1.9, EZ + 6.4),
+        new THREE.Vector3(EX + 4.6, 0.7, EZ + 7.0),
+        new THREE.Vector3(EX + 6.4, 0.5, EZ + 6.2),
+      ]);
+      const tube = add(new THREE.Mesh(new THREE.TubeGeometry(chute, 40, 1.08, 12, false), new THREE.MeshStandardMaterial({ color: 0x6e5c8a, roughness: 0.5, side: THREE.DoubleSide })), 0, 0, 0);
+      tag(tube);
+      for (let i = 1; i < 10; i++) {
+        const t = i / 10;
+        const p = chute.getPointAt(t);
+        const tan = chute.getTangentAt(t).normalize();
+        const rib = add(new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.11, 6, 20), neonMat), p.x, p.y, p.z);
+        rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tan);
+      }
+      // chute supports
+      for (const t of [0.35, 0.6, 0.82]) {
+        const p = chute.getPointAt(t);
+        post(p.x, p.z, p.y - 1.0, 0.14);
+      }
+      sign("EXIT CHUTE", "SERVICE CHUTE TO THE MIDWAY", "#d6cff0", 6.6, EX, 7.8, EZ + 2.3);
+      post(EX - 3.0, EZ + 2.3, 7.2, 0.12);
+      post(EX + 3.0, EZ + 2.3, 7.2, 0.12);
+      break;
+    }
+
+    /* ---------------------------- 10 Klown Keep + lime warden head */
+    case 10: {
+      // stacked dark keep towers with neon bands and crenellations
+      const towers = [
+        { x: WX - 5.4, z: WZ - 3.0, w: 3.1, h: 10.0 },
+        { x: WX + 5.4, z: WZ - 3.2, w: 3.1, h: 8.8 },
+        { x: WX - 5.6, z: WZ + 2.4, w: 2.6, h: 6.6 },
+        { x: WX + 5.6, z: WZ + 2.6, w: 2.6, h: 7.2 },
+      ];
+      for (const t of towers) {
+        boxM(t.w, t.h, t.w, dark, t.x, t.h / 2, t.z);
+        boxM(t.w + 0.14, 0.22, t.w + 0.14, pink, t.x, t.h * 0.55, t.z);
+        boxM(t.w + 0.14, 0.22, t.w + 0.14, lime, t.x, t.h * 0.82, t.z);
+        // crenellations
+        for (let i = 0; i < 2; i++) {
+          for (const sd of [-1, 1]) boxM(t.w * 0.3, 0.6, t.w * 0.3, iron, t.x + sd * t.w * 0.33, t.h + 0.3, t.z + sd * t.w * 0.33);
+        }
+        // lit window
+        boxM(t.w * 0.3, 1.0, 0.08, yellow, t.x, t.h * 0.4, t.z + t.w / 2 + 0.05);
+      }
+      // the lime warden head on its steel pedestal, facing the camera
+      const wg = new THREE.Group();
+      wg.position.set(WX, 0, WZ + 1.8);
+      const wAdd = (mesh) => {
+        wg.add(mesh);
+        return mesh;
+      };
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.7, 2.4, 10), iron);
+      ped.position.y = 1.2;
+      wAdd(ped);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(2.25, 20, 14), lime);
+      head.position.y = 5.0;
+      head.scale.set(1, 1.08, 0.95);
+      wAdd(head);
+      for (const sd of [-1, 1]) {
+        const sock = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 9), dark);
+        sock.position.set(sd * 0.86, 5.42, 1.82);
+        sock.scale.set(1, 1.2, 0.55);
+        wAdd(sock);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.26, 9, 7), new THREE.MeshBasicMaterial({ color: 0x22e6ff }));
+        eye.position.set(sd * 0.86, 5.42, 2.12);
+        wAdd(eye);
+      }
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), orange);
+      nose.position.set(0, 4.62, 2.18);
+      wAdd(nose);
+      const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.17, 6, 18, Math.PI), pink);
+      mouth.position.set(0, 4.32, 2.08);
+      mouth.rotation.z = Math.PI;
+      wAdd(mouth);
+      for (const sd of [-1, 1]) {
+        const fang = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 5), bone);
+        fang.position.set(sd * 0.62, 4.2, 2.22);
+        wAdd(fang);
+      }
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 0.18, 20), pink);
+      brim.position.y = 6.9;
+      wAdd(brim);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(1.28, 2.7, 14), pink);
+      hat.position.y = 8.3;
+      wAdd(hat);
+      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.32, 9, 7), yellow);
+      pom.position.y = 9.75;
+      wAdd(pom);
+      tag(wg);
+      g.add(wg);
+      // the killer klowns standing round the keep
+      const klownDefs = [
+        { x: WX - 3.3, z: WZ + 2.8, h: 4.8, hat: pink, suit: 0x5a3a6e },
+        { x: WX + 3.3, z: WZ + 3.0, h: 5.1, hat: orange, suit: 0x3d5a5a },
+        { x: WX - 2.9, z: WZ - 0.8, h: 4.5, hat: cyan, suit: 0x6e3b4e },
+        { x: WX + 3.0, z: WZ - 0.6, h: 5.0, hat: lime, suit: 0x3a3a5e },
+      ];
+      for (const k of klownDefs) {
+        const kg = new THREE.Group();
+        kg.position.set(k.x, 0, k.z);
+        const scale = k.h / 4.8;
+        const suit = new THREE.MeshStandardMaterial({ color: k.suit, roughness: 0.7 });
+        const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * scale, 0.42 * scale, 1.7 * scale, 8), suit);
+        legs.position.y = 0.85 * scale;
+        kg.add(legs);
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * scale, 0.34 * scale, 1.6 * scale, 8), suit);
+        torso.position.y = 2.4 * scale;
+        kg.add(torso);
+        const kHead = new THREE.Mesh(new THREE.SphereGeometry(0.62 * scale, 12, 9), cream);
+        kHead.position.y = 3.55 * scale;
+        kg.add(kHead);
+        for (const sd of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11 * scale, 6, 5), new THREE.MeshBasicMaterial({ color: 0x22e6ff }));
+          eye.position.set(sd * 0.24 * scale, 3.66 * scale, 0.52 * scale);
+          kg.add(eye);
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * scale, 0.11 * scale, 1.9 * scale, 6), suit);
+          arm.position.set(sd * 0.62 * scale, 2.7 * scale, 0.1 * scale);
+          arm.rotation.z = sd * 0.55;
+          kg.add(arm);
+        }
+        const kHat = new THREE.Mesh(new THREE.ConeGeometry(0.56 * scale, 1.35 * scale, 8), k.hat);
+        kHat.position.y = 4.75 * scale;
+        kg.add(kHat);
+        const ruff = new THREE.Mesh(new THREE.TorusGeometry(0.42 * scale, 0.12 * scale, 5, 12), bone);
+        ruff.rotation.x = Math.PI / 2;
+        ruff.position.y = 3.05 * scale;
+        kg.add(ruff);
+        tag(kg);
+        g.add(kg);
+      }
+      break;
+    }
   }
 }
 
@@ -971,13 +1406,20 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
     goalTarget.set(...v.target);
   }
 
+  const cxAvg = roomList.reduce((s, r) => s + r.wx, 0) / roomList.length;
+  const czAvg = roomList.reduce((s, r) => s + r.wz, 0) / roomList.length;
   function focusRoom(id) {
     const r = byId.get(id);
     if (!r) return;
-    // always stand south of the island so the scene board (on the north edge,
-    // facing south) reads the right way round and fills the top of the frame
-    goalTarget.set(r.wx, 6.2, r.wz - 2);
-    goalPos.set(r.wx + 8, 24, r.wz + 36);
+    // stand outside the cluster on the island's outward side, so nothing sits
+    // between the camera, the landmark and its outward-facing scene board
+    let dx = r.wx - cxAvg;
+    let dz = r.wz - czAvg;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    goalTarget.set(r.wx - dx * 0.5, 4.6, r.wz - dz * 0.5);
+    goalPos.set(r.wx + dx * 36 - dz * 5, 25, r.wz + dz * 36 + dx * 5);
   }
 
   /** Show the guide dots of every crossing that touches this room. */
