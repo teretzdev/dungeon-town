@@ -8,6 +8,7 @@ import {
   closestOnPath,
 } from "../src/mapWall.js";
 import { rideLayout } from "../src/rides.js";
+import { helterRideCourse, helterRidePose, rideProgress } from "../src/ride.js";
 import { wreckLayout } from "../src/wrecks.js";
 import {
   RING,
@@ -180,6 +181,39 @@ test("the helter-skelter line runs round the walkway, downhill", () => {
   for (let i = 1; i < r.stops.length; i++) {
     assert.ok(r.stops[i].at > r.stops[i - 1].at, "the stops are out of order");
   }
+});
+
+test("the helter-skelter ride follows the chute from the top deck to the mat", () => {
+  const course = helterRideCourse();
+  const site = BIG_RIDES.find((r) => r.id === "helter");
+  // it starts at the top of the tower, above the landing deck
+  assert.ok(Math.hypot(course.start.x - site.x, course.start.z - site.z) < 3.6, "the ride does not start on the tower");
+  assert.ok(course.start.y > course.baseY + 10, "the ride does not start up the tower");
+  // it ends stood on the mat on the walkway, lower than the start by the drop
+  const r = HELTER_ROUTE;
+  assert.ok(Math.abs(Math.hypot(course.stand.x - RING.x, course.stand.z - RING.z) - (r.radius + 1)) < 0.01, "the ride does not end on the mat");
+  assert.ok(Math.abs(course.stand.y - (course.baseY + 1.7)) < 1e-6, "the ride does not end at eye height");
+  assert.ok(course.start.y - course.stand.y > 7, "the ride does not drop down the slide");
+  // the middle of the ride stays on the lap, over the walkway board
+  const pose = helterRidePose(course, 0.5);
+  const rho = Math.hypot(pose.pos.x - RING.x, pose.pos.z - RING.z);
+  assert.ok(Math.abs(rho - r.radius) < 0.8, "the ride leaves the lap");
+  assert.ok(pose.pos.y > course.baseY + 3, "the ride drops below the board");
+  // the whole course keeps off the ground, and the pose closes on the mat facing the walkway
+  for (let i = 0; i <= 40; i++) {
+    const q = helterRidePose(course, i / 40);
+    assert.ok(q.pos.y > course.baseY + 1.5, "the camera goes underground on the ride");
+  }
+  const end = helterRidePose(course, 1);
+  assert.ok(end.pos.distanceTo(course.stand) < 1e-4, "the ride does not stop on the mat");
+  assert.ok(end.look.distanceTo(course.endLook) < 1e-4, "the ride does not settle facing the walkway");
+  // the ride moves along the course over time and has a sane length in seconds
+  assert.equal(rideProgress(0), 0);
+  assert.equal(rideProgress(1), 1);
+  const early = helterRidePose(course, 0.25).pos;
+  const late = helterRidePose(course, 0.75).pos;
+  assert.ok(early.distanceTo(late) > 20, "the ride barely moves");
+  assert.ok(course.duration > 15 && course.duration < 45, `the ride takes ${course.duration} s`);
 });
 
 test("the walkway is shut between the stops, so the slide is the only way on", () => {

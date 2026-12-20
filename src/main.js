@@ -12,6 +12,7 @@ import { buildSite } from "./buildScene.js";
 import { buildLevelData } from "./levelData.js";
 import { skyTexture } from "./textures.js";
 import { RING as BOWL, ringPoint } from "./plan.js";
+import { helterRideCourse, helterRidePose } from "./ride.js";
 
 const app = document.getElementById("app");
 
@@ -220,6 +221,7 @@ const FOG = {
 };
 
 function setView(name) {
+  if (ride.active) stopRide();
   const view = VIEWS[name];
   goalPos.copy(view.pos);
   goalTarget.copy(view.target);
@@ -238,6 +240,102 @@ document.querySelectorAll("[data-view]").forEach((el) => {
   el.addEventListener("click", () => setView(el.dataset.view));
 });
 
+/* ------------------------------------------------------ the helter ride */
+
+// A click on the slide, or the ride button, sets the camera on the top of the
+// chute and carries it round the tower, out onto the walkway, down the full lap
+// and onto the mat. Escape or any view button stops the ride and gives the
+// camera back to the orbit controls.
+const HINT = "drag to orbit · scroll to zoom · right-drag to pan";
+const helter = root.getObjectByName("helter-skelter");
+const rideButton = document.getElementById("rideHelter");
+const hint = document.getElementById("hint");
+const ride = {
+  active: false,
+  course: helterRideCourse(WALL_BASE),
+  started: 0,
+  savedFov: 42,
+};
+
+function startRide() {
+  if (ride.active) return;
+  ride.active = true;
+  ride.started = clock.elapsedTime;
+  ride.savedFov = camera.fov;
+  camera.fov = 56;
+  camera.updateProjectionMatrix();
+  scene.fog.near = 70;
+  scene.fog.far = 380;
+  controls.enabled = false;
+  Object.values(buttons).forEach((el) => el.classList.remove("active"));
+  if (rideButton) {
+    rideButton.textContent = "Stop the ride";
+    rideButton.classList.add("on");
+  }
+  if (hint) hint.textContent = "riding the helter-skelter · press Esc to stop";
+}
+
+function stopRide({ finished = false } = {}) {
+  if (!ride.active) return;
+  ride.active = false;
+  controls.enabled = true;
+  camera.fov = finished ? 42 : ride.savedFov;
+  camera.updateProjectionMatrix();
+  scene.fog.near = 90;
+  scene.fog.far = 420;
+  if (finished) {
+    controls.target.copy(ride.course.endLook);
+  } else {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    controls.target.copy(camera.position).addScaledVector(dir, 10);
+  }
+  goalPos.copy(camera.position);
+  goalTarget.copy(controls.target);
+  controls.update();
+  if (rideButton) {
+    rideButton.textContent = "Ride the helter-skelter";
+    rideButton.classList.remove("on");
+  }
+  if (hint) hint.textContent = HINT;
+}
+
+rideButton?.addEventListener("click", () => (ride.active ? stopRide() : startRide()));
+
+// a click on the ride itself (not a drag of the orbit) steps onto the slide
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDown = null;
+
+function overHelter(event) {
+  if (!helter) return false;
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.set(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  raycaster.setFromCamera(pointer, camera);
+  return raycaster.intersectObject(helter, true).length > 0;
+}
+
+renderer.domElement.addEventListener("pointerdown", (event) => {
+  pointerDown = { x: event.clientX, y: event.clientY, button: event.button };
+});
+renderer.domElement.addEventListener("pointerup", (event) => {
+  const down = pointerDown;
+  pointerDown = null;
+  if (!down || ride.active || down.button !== 0) return;
+  if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 6) return;
+  if (overHelter(event)) startRide();
+});
+renderer.domElement.addEventListener("pointermove", (event) => {
+  if (ride.active) return;
+  renderer.domElement.style.cursor = overHelter(event) ? "pointer" : "";
+});
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && ride.active) stopRide();
+});
+
 // handles for scripted stills: lets a screenshot tool frame the yard exactly
 window.riverwatch = {
   scene,
@@ -248,6 +346,9 @@ window.riverwatch = {
   // the same place as a game or map tool can read it
   levelData: buildLevelData(root, { variant: WAR ? "war" : "base" }),
   motion,
+  ride,
+  startRide,
+  stopRide,
   jump(pos, target) {
     camera.position.copy(pos);
     controls.target.copy(target);
@@ -297,12 +398,21 @@ renderer.setAnimationLoop(() => {
   // fresh while it does, then leave it alone
   if (clock.elapsedTime < 2.5) renderer.shadowMap.needsUpdate = true;
   motion.update(clock.elapsedTime);
-  // ease on the real frame time, so a slow frame lands the new view at once
-  // instead of crawling towards it over several seconds
-  const k = 1 - Math.exp(-Math.min(raw, 1) * 8);
-  camera.position.lerp(goalPos, k);
-  controls.target.lerp(goalTarget, k);
-  controls.update();
+  if (ride.active) {
+    // the helter-skelter ride drives the camera down the chute
+    const p = (clock.elapsedTime - ride.started) / ride.course.duration;
+    const pose = helterRidePose(ride.course, p);
+    camera.position.copy(pose.pos);
+    camera.lookAt(pose.look);
+    if (p >= 1) stopRide({ finished: true });
+  } else {
+    // ease on the real frame time, so a slow frame lands the new view at once
+    // instead of crawling towards it over several seconds
+    const k = 1 - Math.exp(-Math.min(raw, 1) * 8);
+    camera.position.lerp(goalPos, k);
+    controls.target.lerp(goalTarget, k);
+    controls.update();
+  }
   const drawAt = performance.now();
   renderer.render(scene, camera);
   adaptQuality(performance.now() - drawAt);

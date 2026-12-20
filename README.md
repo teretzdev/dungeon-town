@@ -157,7 +157,13 @@ and the wreck belt keep clear of them.
   shut exactly once with room to reach the stop. Every shut also keeps
   `gateClear` (5 m) of walkway between it and any gate opening on the bowl
   (`BOWL_GATES`: the six plot portals and the north gate), so no shut seals the
-  entrance.
+  entrance. The slide can be ridden: a click on the ride, or the Ride the
+  helter-skelter button under the views, sets the camera on the top of the
+  chute and carries it round the mast, out onto the walkway, round the full lap
+  and down onto the mat, where the orbit controls take over level. Escape or
+  any view button stops the ride. `src/ride.js` builds that camera course from
+  the same `HELTER_ROUTE` numbers as the built chute, so the ride follows the
+  board.
 - **The plot doors are shut too**: each territory opens onto the ring by a
   crooked door run, so a shut stands at its front where that run ends
   (`PORTAL_SHUTS` in `src/plan.js`). These are timber hoarding and steel rail

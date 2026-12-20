@@ -172,6 +172,15 @@ export function buildBigRides(root, mats, { baseY = 0, motion } = {}) {
 
   function helterSkelter(site) {
     const m = new THREE.Matrix4().makeRotationY(site.yaw).setPosition(site.x, 0, site.z);
+    // the ride gets its own group, so a click on the slide can start the ride
+    const ride = new THREE.Group();
+    ride.name = "helter-skelter";
+    grp.add(ride);
+    let hstore = new Map();
+    const put = (mat, geo) => {
+      if (!hstore.has(mat)) hstore.set(mat, []);
+      hstore.get(mat).push(geo);
+    };
     const add = (mat, geo) => put(mat, geo.applyMatrix4(m));
     const h = 10.4;
 
@@ -333,6 +342,8 @@ export function buildBigRides(root, mats, { baseY = 0, motion } = {}) {
       const a = -0.8 + k * 0.4;
       add(k % 2 ? mats.uvCyan : mats.uvPink, box(0.34, 0.3, 0.04, Math.cos(a) * 4.4, h + 1.4, Math.sin(a) * 4.4));
     }
+    for (const [mat, geoms] of hstore) addMerged(ride, geoms, mat, `helter ${mat.name || "part"}`);
+    hstore = new Map();
   }
 
   /* ---------------------------------------------------------- wall of death */
