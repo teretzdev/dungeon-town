@@ -5,15 +5,20 @@ const TAU = Math.PI * 2;
 /** One loop of every moving part. Keep every frequency a whole multiple of it. */
 export const LOOP_SECONDS = 24;
 
+/** Bulb chase sweeps per loop: four gives a calm six-second pulse. */
+export const CHASE_SWEEPS = 4;
+
 // glTF has no procedural animation, so the loop is baked at this many keys a
 // second: fast enough for the flame flicker, small enough to keep the GLB lean.
 const KEYS_PER_SECOND = 12;
 
 /**
- * The scene's looping motion: flamethrower jets flicker, crane jibs slew, and
- * the bales on the hooks swing. The live scene calls `update(t)` once a frame;
- * the GLB exporter calls `loopClip()` once, which samples the same maths into
- * an AnimationClip, so the viewer plays exactly what the browser shows.
+ * The scene's looping motion: flamethrower jets flicker, crane jibs slew, the
+ * bales on the hooks swing, the Grand Top roof and rings turn, the flags flap
+ * and the big wheel turns. The live scene calls `update(t)` once a frame; the
+ * GLB exporter calls `loopClip()` once, which samples the same maths into an
+ * AnimationClip, so the viewer plays the same node motion the browser shows.
+ * The lamp chase is a shader on the lamp materials, so it is live-only.
  */
 export class Motion {
   constructor() {
@@ -21,8 +26,17 @@ export class Motion {
     this.cranes = [];
     this.swings = [];
     this.wheels = [];
+    this.counters = [];
+    this.spins = [];
+    this.flaps = [];
     this.bobs = [];
     this.targets = [];
+    this.chase = null;
+  }
+
+  /** Give an animated node a unique name, so the baked clip can target it. */
+  _label(node, prefix) {
+    if (!node.name) node.name = `${prefix}-${this.targets.length}`;
   }
 
   _channel(node, props, phase) {
@@ -63,8 +77,47 @@ export class Motion {
    * It spins about its own z, which is the axle when the wheel faces -x.
    */
   addWheel(node, phase = 0, turns = 1) {
-    this.wheels.push({ node, phase, turns, base: node.rotation.z });
+    this._label(node, "wheel");
+    const entry = { node, phase, turns, base: node.rotation.z };
+    this.wheels.push(entry);
     this._channel(node, ["quaternion"], phase);
+    return entry;
+  }
+
+  /**
+   * A gondola hung from a turning wheel: it rides round with the wheel but
+   * turns the other way, so the car stays upright.
+   */
+  addCounterSpin(node, driver) {
+    this._label(node, "rider");
+    this.counters.push({ node, driver, base: node.rotation.z });
+    this._channel(node, ["quaternion"], 0);
+  }
+
+  /**
+   * A part that turns slowly about its own vertical axis, such as the Grand Top
+   * roof or a ring hung under it. `turns` is whole turns per loop.
+   */
+  addSpin(node, { turns = 1, phase = 0 } = {}) {
+    this._label(node, "spin");
+    this.spins.push({ node, turns, phase, base: node.rotation.y });
+    this._channel(node, ["quaternion"], phase);
+  }
+
+  /**
+   * A flag on its own pivot: the cloth runs out along local +x from a hoist at
+   * the node origin, so the whole flag swings about the pole and lifts a touch.
+   * `rate` is flaps per loop.
+   */
+  addFlap(node, { phase = 0, amp = 0.42, lift = 0.1, rate = 12 } = {}) {
+    this._label(node, "flap");
+    this.flaps.push({ node, phase, amp, lift, rate, base: node.rotation.clone() });
+    this._channel(node, ["quaternion"], phase);
+  }
+
+  /** The shared clock the lamp materials read for their chase. */
+  addChase(clock) {
+    this.chase = clock;
   }
 
   /** A hanging sign or a lamp string that sways on its post. */
@@ -105,6 +158,26 @@ export class Motion {
     for (const wheel of this.wheels) {
       wheel.node.rotation.z = wheel.base + TAU * wheel.turns * u + wheel.phase;
     }
+
+    for (const rider of this.counters) {
+      const d = rider.driver;
+      rider.node.rotation.z = rider.base - (TAU * d.turns * u + d.phase);
+    }
+
+    for (const spin of this.spins) {
+      spin.node.rotation.y = spin.base + TAU * spin.turns * u + spin.phase;
+    }
+
+    for (const flap of this.flaps) {
+      const w = TAU * flap.rate * u + flap.phase;
+      const swing = Math.sin(w) + 0.35 * Math.sin(2 * w + 0.7);
+      flap.node.rotation.y = flap.base.y + flap.amp * swing;
+      flap.node.rotation.z = flap.base.z + flap.lift * Math.sin(w + 1.3);
+    }
+
+    // the lamps read the chase clock in their shader, so the wave runs through
+    // every bulb in the yard and still closes the loop
+    if (this.chase) this.chase.value = TAU * CHASE_SWEEPS * u;
 
     for (const bob of this.bobs) {
       const p = bob.phase;

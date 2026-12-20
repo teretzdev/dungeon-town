@@ -196,6 +196,28 @@ the ring walkway, so the bowl sits under it.
   walkway edge, that the eave clears the helter chute, and that the masts stand
   clear of the slide and its stops.
 
+### Slow motion
+
+Park motion runs on the same 24 s loop (`src/motion.js`), with whole turns or a
+whole number of flaps per loop so it repeats clean:
+
+- **Grand Top.** The roof turns once a loop about the mast ring: cloth, lining,
+  fringe, both eave neon rims and the 28 bulbs round the fringe. Under it, the
+  outer ribbon ring turns one way, the inner ring the other, the small lime ring
+  carries sixteen violet bulbs, and the three tilted hoops round the orb turn
+  like a gyroscope.
+- **Big wheel.** The scrap big wheel turns once a loop on its axle, with rim
+  bulbs riding round with it. Its seven scrap cars turn back by the same angle
+  on their own pivots, so they stay upright as they ride round.
+- **Flags.** Peak flags on the three carnival tents and the small tents, the
+  streamers on the gate-road poles, the four rim banners and the Crooked House
+  tower flag flap about their poles, each on its own pivot and phase.
+- **Bulbs.** Every bulb and violet tube on `mats.lamp` / `mats.uvLamp` chases:
+  a shader on those materials moves a slow brightness wave through the yard by
+  world position, four sweeps a loop. The chase is a material effect, so it is
+  live-only and not in the baked GLB clip; the turning parts and the flags are
+  node motion and bake into the clip like the cranes and jets.
+
 ### The two scenes
 
 `/` is the base stronghold. `/?variant=war` is the war-party variant on the same
@@ -227,8 +249,10 @@ Stills are WebP at 2048×1536, about 1.8 MB for all eight. Both GLBs are texture
 and meshopt-compressed (`gltf-transform webp` then `meshopt`): 963 kB and 1.09 MB
 against 5.2 MB and 7.0 MB raw. Each carries one 24 s loop, `riverwatch-loop`:
 the flamethrower jets flicker, the crane jibs slew, and the baled cars on the
-hooks swing. The live scene plays the same loop from `src/motion.js`, and the
-3D viewer plays the baked clip with an `AnimationMixer`. The viewer registers `MeshoptDecoder` for that
+hooks swing. The live scene plays that loop from `src/motion.js` and adds the
+park motion (Grand Top roof and rings, flapping flags, the turning big wheel)
+in the same loop; rebuild the GLB to bake those channels in. The 3D viewer plays
+the baked clip with an `AnimationMixer`. The viewer registers `MeshoptDecoder` for that
 reason; a plain `GLTFLoader` cannot open them. Blender needs 5.2 or later to
 import a meshopt GLB, or the Compressed GLB Importer add-on on 4.2.
 

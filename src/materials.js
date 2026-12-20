@@ -30,6 +30,38 @@ import {
   psycheTexture,
 } from "./textures.js";
 
+/**
+ * Bare bulbs on a slow chase: a shared clock moves a brightness wave through
+ * every bulb by where it sits in the yard, so the strings light in turn.
+ */
+function chaseLamp(material, clock) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uChaseTime = clock;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vChaseWorld;")
+      .replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\n\tvChaseWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float uChaseTime;\nvarying vec3 vChaseWorld;",
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+	{
+		float wave = sin(uChaseTime - dot(vChaseWorld, vec3(1.7, 0.7, 2.1)));
+		float pulse = mix(0.3, 1.0, smoothstep(-0.15, 0.55, wave));
+		diffuseColor.rgb *= pulse;
+	}`,
+      );
+  };
+  material.customProgramCacheKey = () => "chase-lamp";
+  return material;
+}
+
 /** The Grand Top roof: the vortex print tiled six times round the cone. */
 function grandRoofMaterial() {
   const map = vortexTexture(131);
@@ -43,6 +75,7 @@ function grandRoofMaterial() {
 }
 
 export function makeMaterials() {
+  const chaseClock = { value: 0 };
   return {
     // baled car shells: instance colour tints the scrap map
     bale: new THREE.MeshStandardMaterial({
@@ -170,8 +203,8 @@ export function makeMaterials() {
       roughness: 0.07,
       envMapIntensity: 2.0,
     }),
-    // bare bulbs on the midway strings and the stall lamps
-    lamp: new THREE.MeshBasicMaterial({ color: 0xffb066 }),
+    // bare bulbs on the midway strings and the stall lamps, on the chase
+    lamp: chaseLamp(new THREE.MeshBasicMaterial({ color: 0xffb066 }), chaseClock),
     // UV paint on board: the funhouse murals stay bright in any light
     blacklight: new THREE.MeshBasicMaterial({
       map: blacklightTexture(9),
@@ -380,7 +413,7 @@ export function makeMaterials() {
       metalness: 0.0,
     }),
     // the violet tube in a blacklight hood, and the haze under it
-    uvLamp: new THREE.MeshBasicMaterial({ color: 0xc79bff }),
+    uvLamp: chaseLamp(new THREE.MeshBasicMaterial({ color: 0xc79bff }), chaseClock),
     uvGlow: new THREE.MeshBasicMaterial({
       color: 0x8a3cff,
       blending: THREE.AdditiveBlending,
@@ -414,5 +447,7 @@ export function makeMaterials() {
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
+    // the clock the lamp materials read for their chase, driven by Motion
+    chase: chaseClock,
   };
 }

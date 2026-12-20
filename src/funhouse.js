@@ -469,8 +469,13 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
     put(i % 2 ? mats.nightStripe : mats.nightStripePale, cap);
   }
   put(mats.steel, box(0.09, 2.6, 0.09, towerX - 0.05, 9.9, towerZ));
-  const flag = box(1.7, 0.9, 0.03, towerX + 0.8, 10.7, towerZ);
-  put(mats.candy, flag);
+  // the candy flag on the tower mast, on its own pivot so it flaps
+  const flag = new THREE.Group();
+  flag.name = "tower-flag";
+  flag.position.set(towerX - 0.05, 10.7, towerZ);
+  house.add(flag);
+  addMerged(flag, [box(1.7, 0.9, 0.03, 0.85, 0, 0)], mats.candy, "tower flag");
+  motion?.addFlap(flag, { phase: 0.6, amp: 0.42, lift: 0.1, rate: 13 });
 
   // the slide out of the tower, down to a sand pit at the front corner
   const slidePath = [

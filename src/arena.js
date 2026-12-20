@@ -356,13 +356,25 @@ export function buildArena(root, mats, { field, motion, baseY = 0 } = {}) {
     }
   }
 
-  // long banners on four posts round the rim
+  // long banners on four posts round the rim, each on its own pivot so it flaps
+  let rimBanner = 0;
   for (const a of [rad(12), rad(102), rad(192), rad(282)]) {
     const r = RING.rOuter - 0.55;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     steel.push(box(0.14, 4.0, 0.14, x, TOP + 2.0, z, -a));
-    canvas.push(box(0.05, 2.2, 0.7, x + Math.cos(a) * 0.12, TOP + 2.6, z + Math.sin(a) * 0.12, -a + Math.PI / 2, 0, rad(3)));
+    const pivot = new THREE.Group();
+    pivot.name = `rim-banner-${rimBanner}`;
+    pivot.position.set(x, TOP + 2.6, z);
+    grp.add(pivot);
+    addMerged(
+      pivot,
+      [box(0.05, 2.2, 0.7, Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12, -a + Math.PI / 2, 0, rad(3))],
+      mats.canvas,
+      "ring banner",
+    );
+    motion?.addFlap(pivot, { phase: rimBanner * 1.4 + 0.5, amp: 0.3, lift: 0.04, rate: 11 });
+    rimBanner += 1;
   }
 
   /* ------------------------------------------------------ braziers + clutter */
@@ -482,6 +494,5 @@ export function buildArena(root, mats, { field, motion, baseY = 0 } = {}) {
   glow.name = "gate glow";
   grp.add(glow);
 
-  void motion;
   return { group: grp, tiers: TIERS, masts: masts.length, doors: DOOR_ANGLES.length };
 }

@@ -15,7 +15,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
  * name on it. The paint is unlit, so it reads after dark; the board and steel
  * take the sun and cast the shadows.
  */
-export function buildBigRides(root, mats, { baseY = 0 } = {}) {
+export function buildBigRides(root, mats, { baseY = 0, motion } = {}) {
   const grp = new THREE.Group();
   grp.position.y = baseY;
   grp.name = "big rides";
@@ -57,53 +57,95 @@ export function buildBigRides(root, mats, { baseY = 0 } = {}) {
     add(mats.steel, axle);
     add(mats.drum, box(0.9, 0.9, 1.0, 0, hubY, 0));
 
-    // the wheel: 14 heavy spokes out to a bright rim, a gondola on each, and
-    // zigzag braces between the spokes so it reads as a real wheel of steel
+    // the wheel turns on its axle: a group at the hub, in the frame of the ride.
+    // The spokes, rims, neon and a string of rim bulbs turn with it; each scrap
+    // car rides upright on its own counter-spinning hanger.
+    const mount = new THREE.Group();
+    mount.name = "big-wheel-mount";
+    mount.position.set(site.x, 0, site.z);
+    mount.rotation.y = site.yaw;
+    grp.add(mount);
+    const spinWheel = new THREE.Group();
+    spinWheel.name = "big-wheel";
+    spinWheel.position.set(0, hubY, 0);
+    mount.add(spinWheel);
+
+    let spinStore = new Map();
+    const wput = (mat, geo) => {
+      if (!spinStore.has(mat)) spinStore.set(mat, []);
+      spinStore.get(mat).push(geo);
+    };
+
+    // 14 heavy spokes out to a bright rim, with zigzag braces between the
+    // spokes so it reads as a real wheel of steel
     const spokes = 14;
-    const pt = (a, rr, z = 0) => V(Math.cos(a) * rr, hubY + Math.sin(a) * rr, z);
+    const pt = (a, rr, z = 0) => V(Math.cos(a) * rr, Math.sin(a) * rr, z);
     for (const z of [-0.55, 0.55]) {
       for (let i = 0; i < spokes; i++) {
         const a = (i / spokes) * TAU;
         const b = ((i + 1) / spokes) * TAU;
-        add(mats.steel, strut(pt(a, 0.3, z), pt(a, radius, z), 0.18, 0.18));
-        add(mats.steel, strut(pt(a, radius * 0.55, z), pt(b, radius * 0.55, z), 0.12, 0.12));
-        add(mats.steel, strut(pt(a, radius * 0.55, z), pt(b, radius, z), 0.09, 0.09));
-        add(mats.steel, strut(pt(a, radius, z), pt(b, radius * 0.55, z), 0.09, 0.09));
+        wput(mats.steel, strut(pt(a, 0.3, z), pt(a, radius, z), 0.18, 0.18));
+        wput(mats.steel, strut(pt(a, radius * 0.55, z), pt(b, radius * 0.55, z), 0.12, 0.12));
+        wput(mats.steel, strut(pt(a, radius * 0.55, z), pt(b, radius, z), 0.09, 0.09));
+        wput(mats.steel, strut(pt(a, radius, z), pt(b, radius * 0.55, z), 0.09, 0.09));
       }
       const rim = new THREE.TorusGeometry(radius, 0.2, 5, 44);
-      rim.translate(0, hubY, z);
-      add(mats.steel, rim);
+      rim.translate(0, 0, z);
+      wput(mats.steel, rim);
     }
-    // a gondola on every other spoke: a little scrap car on a steady hanger
+    // a bulb on every other spoke head, chasing round the rim as it turns
+    for (let i = 0; i < spokes; i++) {
+      const a = ((i + 0.5) / spokes) * TAU;
+      const bulb = new THREE.SphereGeometry(0.14, 6, 5);
+      bulb.translate(Math.cos(a) * (radius + 0.12), Math.sin(a) * (radius + 0.12), 0);
+      wput(i % 2 ? mats.uvLamp : mats.lamp, bulb);
+    }
+    // two rings of neon round the rim, a third on the inner ring
+    for (const z of [-0.62, 0.62]) {
+      const ring = new THREE.TorusGeometry(radius + 0.06, 0.13, 4, 40);
+      ring.translate(0, 0, z);
+      wput(z < 0 ? mats.uvPink : mats.uvCyan, ring);
+    }
+    for (const z of [-0.65, 0.65]) {
+      const inner = new THREE.TorusGeometry(radius * 0.55, 0.09, 4, 30);
+      inner.translate(0, 0, z);
+      wput(mats.uvLime, inner);
+    }
+    for (const [mat, geoms] of spinStore) addMerged(spinWheel, geoms, mat, `big wheel ${mat.name || "part"}`);
+    spinStore = new Map();
+
+    // a gondola on every other spoke: a little scrap car on a steady hanger.
+    // Each car hangs in its own group at the rim end of its spoke, so it stays
+    // upright while the wheel goes round under it.
     const carPaints = [0x8a3a2a, 0x46564a, 0x6a5434, 0x3e4a5c, 0x6a2f3a].map((hex) => {
       const m = mats.paint.clone();
       m.color.setHex(hex);
       m.name = "car";
       return m;
     });
+    const cars = [];
     for (let i = 0; i < spokes; i += 2) {
       const a = (i / spokes) * TAU;
-      const px = Math.cos(a) * radius;
-      const py = hubY + Math.sin(a) * radius;
-      add(mats.steel, strut(V(px, py, -0.6), V(px, py - 0.9, 0), 0.1, 0.1));
-      add(mats.steel, strut(V(px, py, 0.6), V(px, py - 0.9, 0), 0.1, 0.1));
-      add(carPaints[(i / 2) % carPaints.length], box(1.5, 0.9, 1.2, px, py - 1.35, 0));
-      add(mats.steel, box(1.66, 0.14, 1.34, px, py - 0.86, 0));
-      add(mats.uvBone, box(1.4, 0.5, 0.06, px, py - 1.35, 0.62));
-      add(i % 4 ? mats.uvPink : mats.uvCyan, box(1.55, 0.12, 0.08, px, py - 1.78, 0.6));
-      add(i % 4 ? mats.uvCyan : mats.uvLime, box(1.55, 0.12, 0.08, px, py - 1.78, -0.6));
+      const car = new THREE.Group();
+      car.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+      spinWheel.add(car);
+      const parts = new Map();
+      const cput = (mat, geo) => {
+        if (!parts.has(mat)) parts.set(mat, []);
+        parts.get(mat).push(geo);
+      };
+      cput(mats.steel, strut(V(0, 0, -0.6), V(0, -0.9, 0), 0.1, 0.1));
+      cput(mats.steel, strut(V(0, 0, 0.6), V(0, -0.9, 0), 0.1, 0.1));
+      cput(carPaints[(i / 2) % carPaints.length], box(1.5, 0.9, 1.2, 0, -1.35, 0));
+      cput(mats.steel, box(1.66, 0.14, 1.34, 0, -0.86, 0));
+      cput(mats.uvBone, box(1.4, 0.5, 0.06, 0, -1.35, 0.62));
+      cput(i % 4 ? mats.uvPink : mats.uvCyan, box(1.55, 0.12, 0.08, 0, -1.78, 0.6));
+      cput(i % 4 ? mats.uvCyan : mats.uvLime, box(1.55, 0.12, 0.08, 0, -1.78, -0.6));
+      for (const [mat, geoms] of parts) addMerged(car, geoms, mat, `big wheel car ${mat.name || "part"}`);
+      cars.push(car);
     }
-    // two rings of neon round the rim, a third on the inner ring
-    for (const z of [-0.62, 0.62]) {
-      const ring = new THREE.TorusGeometry(radius + 0.06, 0.13, 4, 40);
-      ring.translate(0, hubY, z);
-      add(z < 0 ? mats.uvPink : mats.uvCyan, ring);
-    }
-    for (const z of [-0.65, 0.65]) {
-      const inner = new THREE.TorusGeometry(radius * 0.55, 0.09, 4, 30);
-      inner.translate(0, hubY, z);
-      add(mats.uvLime, inner);
-    }
+    const wheelTurn = motion?.addWheel(spinWheel, 0, 1);
+    if (wheelTurn) for (const car of cars) motion.addCounterSpin(car, wheelTurn);
 
     // the base: a blacklight board and the name in paint, facing the bowl
     const bm = new THREE.Matrix4().makeRotationY(toBowl(site.x, site.z)).setPosition(site.x, 0, site.z);

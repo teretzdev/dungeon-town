@@ -98,12 +98,12 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
   const funhouse = buildFunhouse(root, mats, { motion, baseY });
   const showground = buildShowground(root, mats, { baseY });
   const spooks = buildSpooks(root, mats, { baseY });
-  const carnival = buildCarnival(root, mats, { baseY });
-  const grandTop = buildGrandTop(root, mats, { baseY });
+  const carnival = buildCarnival(root, mats, { baseY, motion });
+  const grandTop = buildGrandTop(root, mats, { baseY, motion });
   // the three big rides take their ground first, then the small tents and signs,
   // then the wreck belt fills what is left
   const bigs = BIG_RIDES.map((r) => ({ x: r.x, z: r.z, r: r.r }));
-  const bigInfo = buildBigRides(root, mats, { baseY });
+  const bigInfo = buildBigRides(root, mats, { baseY, motion });
   // the cartoon corner takes its ground next, so nothing else crowds the cards
   const coolInfo = buildCoolWorld(root, mats, { baseY });
   const cool = [
@@ -113,7 +113,7 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
   const taken = bigs.concat(cool);
   const rides = rideLayout(20261, taken);
   const wreckage = wreckLayout(31337, rides.concat(taken));
-  const rideInfo = buildRides(root, mats, { baseY, layout: rides });
+  const rideInfo = buildRides(root, mats, { baseY, layout: rides, motion });
   const wreckInfo = buildWrecks(root, mats, { baseY, layout: wreckage });
 
   /* --------------------------------------------------------- loose salvage */
@@ -238,9 +238,10 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
   addMerged(root, heaps, mats.scrap, "scrap heaps");
   addMerged(root, pools, mats.water, "yard pools");
 
-  // banner poles along the gate road, flying the yard's colours
+  // banner poles along the gate road, flying the yard's colours. Each pole's
+  // three streamers hang on their own pivot, so they flap round the pole.
   const poles = [];
-  const flags = [];
+  let bannerPole = 0;
   for (const t of [0.24, 0.46, 0.68]) {
     const x = AVENUE.from.x + (AVENUE.to.x - AVENUE.from.x) * t;
     const z = AVENUE.from.z + (AVENUE.to.z - AVENUE.from.z) * t;
@@ -250,23 +251,31 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
       const px = x + side.x * sd * 4.4;
       const pz = z + side.y * sd * 4.4;
       poles.push(box(0.14, 5.4, 0.14, px, baseY + 2.7, pz));
-      for (let k = 0; k < 3; k++) {
-        flags.push(
+      const pivot = new THREE.Group();
+      pivot.name = `road-banner-${bannerPole}`;
+      pivot.position.set(px, baseY, pz);
+      root.add(pivot);
+      addMerged(
+        pivot,
+        [0, 1, 2].map((k) =>
           box(
             0.04,
             0.62,
             0.22,
-            px + side.x * -sd * 0.2,
-            baseY + 4.9 - k * 0.66,
-            pz + side.y * -sd * 0.2,
+            side.x * -sd * 0.2,
+            4.9 - k * 0.66,
+            side.y * -sd * 0.2,
             Math.atan2(-dir.y, dir.x),
           ),
-        );
-      }
+        ),
+        mats.canvas,
+        "road banners",
+      );
+      motion?.addFlap(pivot, { phase: bannerPole * 1.1, amp: 0.38, lift: 0.05, rate: 13 });
+      bannerPole += 1;
     }
   }
   addMerged(root, poles, mats.wood, "road banner poles");
-  addMerged(root, flags, mats.canvas, "road banners");
 
   return {
     sections: SECTIONS.length,

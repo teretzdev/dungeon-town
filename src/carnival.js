@@ -18,7 +18,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
  * All of it is scenery: the tents and walls take the sun, the paint and the signs
  * are unlit so they stay bright, and none of the paint casts a shadow.
  */
-export function buildCarnival(root, mats, { baseY = 0 } = {}) {
+export function buildCarnival(root, mats, { baseY = 0, motion } = {}) {
   const rnd = seeded(9177);
   const grp = new THREE.Group();
   grp.position.y = baseY;
@@ -112,10 +112,17 @@ export function buildCarnival(root, mats, { baseY = 0 } = {}) {
     put(mats.uvDark, box(3.0, 2.5, 0.08, px + Math.cos(face) * 0.1, 1.3, pz + Math.sin(face) * 0.1, yaw));
     put(mats.uvPink, box(3.2, 0.12, 0.1, px + Math.cos(face) * 0.12, 2.62, pz + Math.sin(face) * 0.12, yaw));
 
-    // a flag on the peak, cut like a hatchet blade, and sawdust under the door
+    // a flag on the peak, cut like a hatchet blade, on its own pivot so it
+    // flaps from the mast, and sawdust under the door
     const fy = t.peak + 1.4;
-    put(mats.rag, box(2.2, 1.5, 0.05, t.x + Math.cos(face + 1.6) * 1.2, fy, t.z + Math.sin(face + 1.6) * 1.2, -face));
-    put(mats.uvLime, box(0.9, 0.5, 0.06, t.x + Math.cos(face + 1.6) * 2.5, fy + 0.2, t.z + Math.sin(face + 1.6) * 2.5, -face));
+    const flag = new THREE.Group();
+    flag.position.set(t.x, fy, t.z);
+    flag.rotation.y = -(face + 1.6);
+    flag.name = `carnival-flag-${CARNIVAL.tents.indexOf(t)}`;
+    grp.add(flag);
+    addMerged(flag, [box(2.2, 1.5, 0.05, 1.2, 0, 0)], mats.rag, "tent flag");
+    addMerged(flag, [box(0.9, 0.5, 0.06, 2.5, 0.2, 0.03)], mats.uvLime, "tent flag tip");
+    motion?.addFlap(flag, { phase: t.x * 0.4 + t.z * 0.3, amp: 0.4, lift: 0.12 });
     const floor = new THREE.CircleGeometry(t.r + 2.0, 20);
     floor.rotateX(-Math.PI / 2);
     floor.translate(t.x, 0.045, t.z);

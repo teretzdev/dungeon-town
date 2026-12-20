@@ -66,7 +66,7 @@ export function rideLayout(seed = 20261, extra = []) {
 }
 
 /** Builds the layout: tents, fronts, signs, poles, booths and arches. */
-export function buildRides(root, mats, { baseY = 0, layout = rideLayout() } = {}) {
+export function buildRides(root, mats, { baseY = 0, layout = rideLayout(), motion } = {}) {
   const grp = new THREE.Group();
   grp.position.y = baseY;
   grp.name = "carnival rides";
@@ -115,7 +115,14 @@ export function buildRides(root, mats, { baseY = 0, layout = rideLayout() } = {}
     put(mats.klownBoard, box(2.6, 1.8, 0.1, px + Math.cos(face) * 0.2, eave + 0.9, pz + Math.sin(face) * 0.2, yaw));
     put(SIGNS[t.seed % SIGNS.length], box(2.2, 1.2, 0.1, px - Math.cos(face) * 0.4, 1.7, pz - Math.sin(face) * 0.4, yaw));
     put(mats.steel, box(0.12, peak + 0.6, 0.12, t.x, (peak + 0.6) / 2, t.z));
-    put(mats.rag, box(0.9, 0.5, 0.04, t.x + Math.cos(face + 1.6) * 0.6, peak + 0.2, t.z + Math.sin(face + 1.6) * 0.6, -face));
+    // the peak flag on its own pivot, so it flaps in the wind off the mast
+    const flag = new THREE.Group();
+    flag.position.set(t.x, peak + 0.2, t.z);
+    flag.rotation.y = -(face + 1.6);
+    flag.name = `ride-flag-${t.seed}`;
+    grp.add(flag);
+    addMerged(flag, [box(0.9, 0.5, 0.04, 0.45, 0, 0)], mats.rag, "tent flag");
+    motion?.addFlap(flag, { phase: t.seed * 0.01, amp: 0.45, lift: 0.14, rate: 14 });
     // sawdust floor and confetti under the tent, trodden in
     const floor = new THREE.CircleGeometry(r + 1.6, 16);
     floor.rotateX(-Math.PI / 2);

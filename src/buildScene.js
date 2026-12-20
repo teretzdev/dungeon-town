@@ -26,6 +26,7 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
   const mats = makeMaterials();
   const field = new BaleField();
   const motion = new Motion();
+  motion.addChase(mats.chase);
 
   buildGround(root, mats, POLY, { size: groundSize, baseY: WALL_BASE });
   buildMoat(root, mats, POLY, WALL_BASE);
