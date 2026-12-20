@@ -1806,6 +1806,129 @@ export function cartoonPanelTexture(seed = 97) {
   return finish(canvas, 1);
 }
 
+/** Mix a short palette by t, wrapping round the ends. */
+function mixPalette(pal, t) {
+  const n = pal.length;
+  const p = (((t % 1) + 1) % 1) * n;
+  const i = Math.floor(p);
+  const f = p - i;
+  const a = pal[i % n];
+  const b = pal[(i + 1) % n];
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+}
+
+/**
+ * The Grand Top roof cloth: a hot vortex of pinwheel arms and warped rings that
+ * tiles round a cone. Canvas top is the peak, canvas bottom the eave, so the
+ * whole roof reads as one spinning wheel of colour.
+ */
+export function vortexTexture(seed = 131) {
+  const S = 512;
+  const [canvas, g] = surface(S);
+  const rnd = seeded(seed);
+  const img = g.createImageData(S, S);
+  const d = img.data;
+  // hot neon split by near-black, so the roof stays deep instead of washing out
+  // in full sun
+  const pal = [
+    [255, 47, 180],
+    [16, 6, 34],
+    [34, 230, 255],
+    [16, 6, 34],
+    [157, 255, 61],
+    [255, 176, 46],
+    [255, 60, 90],
+    [16, 6, 34],
+  ];
+  for (let y = 0; y < S; y++) {
+    const rn = y / S; // 0 at the peak, 1 at the eave
+    for (let x = 0; x < S; x++) {
+      const a = (x / S) * Math.PI * 2;
+      // ten spiral arms twisting against a set of warped rings
+      const arms = Math.sin(10 * a + 11 * rn + 2.4 * Math.sin(3 * a - 5 * rn));
+      const rings = Math.sin(30 * rn + 4.2 * Math.sin(2 * a + 6 * rn));
+      const t = 0.5 + 0.4 * arms + 0.22 * rings;
+      const [r, gg, b] = mixPalette(pal, t);
+      // sharpen: neon stays hot, the dark between it goes to near black
+      let rr = 255 * (r / 255) ** 1.5;
+      let g2 = 255 * (gg / 255) ** 1.5;
+      let b2 = 255 * (b / 255) ** 1.5;
+      // thin pin lines, so the eye reads a spin in the colour
+      const pin = Math.pow(Math.abs(Math.sin(5 * a + 8 * rn + 1.2 * Math.sin(4 * rn))), 30);
+      const k = 1 + pin * 0.8;
+      const i = (y * S + x) * 4;
+      d[i] = Math.min(255, rr * k);
+      d[i + 1] = Math.min(255, g2 * k);
+      d[i + 2] = Math.min(255, b2 * k);
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  // a weave of grime and a few sewn patches, so it still reads as cloth
+  for (let i = 0; i < 6000; i++) {
+    g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.10)";
+    g.fillRect(rnd() * S, rnd() * S, 1, 1);
+  }
+  for (let i = 0; i < 10; i++) {
+    g.fillStyle = "rgba(20, 10, 32, 0.5)";
+    g.fillRect(rnd() * S, rnd() * S, 20 + rnd() * 50, 14 + rnd() * 30);
+  }
+  return finish(canvas, 1);
+}
+
+/**
+ * The lining under the Grand Top: neon spirals on near-black cloth, the way a
+ * blacklit ceiling glows, and a great ringed eye at the peak. Unlit in the
+ * scene, so the whole ceiling stays bright from below.
+ */
+export function psycheTexture(seed = 133) {
+  const S = 512;
+  const [canvas, g] = surface(S);
+  const img = g.createImageData(S, S);
+  const d = img.data;
+  const pal = [
+    [255, 62, 200],
+    [20, 6, 38],
+    [62, 242, 255],
+    [20, 6, 38],
+    [166, 255, 61],
+    [18, 6, 34],
+    [155, 91, 255],
+    [16, 6, 30],
+  ];
+  for (let y = 0; y < S; y++) {
+    const rn = y / S; // 0 at the peak, 1 at the eave
+    for (let x = 0; x < S; x++) {
+      const a = (x / S) * Math.PI * 2;
+      let r, gg, b;
+      if (rn < 0.14) {
+        // the eye at the peak: a black pupil, a cyan iris, a pink ring, a dark rim
+        if (rn < 0.03) [r, gg, b] = [10, 4, 22];
+        else if (rn < 0.06) [r, gg, b] = [62, 242, 255];
+        else if (rn < 0.085) [r, gg, b] = [255, 62, 200];
+        else if (rn < 0.115) [r, gg, b] = [255, 245, 120];
+        else [r, gg, b] = [16, 6, 30];
+      } else {
+        const arms = Math.sin(9 * a + 10 * rn + 2.2 * Math.sin(3 * a - 5 * rn));
+        const rings = Math.sin(38 * rn + 3.4 * Math.sin(2 * a + 7 * rn));
+        const t = 0.5 + 0.36 * arms + 0.2 * rings;
+        [r, gg, b] = mixPalette(pal, t);
+        // sharpen: neon stays hot, the dark between it goes to near black
+        r = 255 * (r / 255) ** 1.8;
+        gg = 255 * (gg / 255) ** 1.8;
+        b = 255 * (b / 255) ** 1.8;
+      }
+      const i = (y * S + x) * 4;
+      d[i] = r;
+      d[i + 1] = gg;
+      d[i + 2] = b;
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return finish(canvas, 1);
+}
+
 /** Overcast late-afternoon sky for the background plane. */
 export function skyTexture() {
   const canvas = document.createElement("canvas");

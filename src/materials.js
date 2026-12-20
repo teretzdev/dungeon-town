@@ -26,7 +26,21 @@ import {
   doodleTexture,
   checkerTexture,
   cartoonPanelTexture,
+  vortexTexture,
+  psycheTexture,
 } from "./textures.js";
+
+/** The Grand Top roof: the vortex print tiled six times round the cone. */
+function grandRoofMaterial() {
+  const map = vortexTexture(131);
+  map.repeat.set(6, 1);
+  return new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.84,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+}
 
 export function makeMaterials() {
   return {
@@ -222,6 +236,17 @@ export function makeMaterials() {
       color: 0x9a86c0,
       roughness: 0.9,
       metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
+    // the Grand Top over the bowl: vortex cloth outside, a blacklit neon
+    // lining inside with an eye at the peak, and a name board on its rim
+    grandRoof: grandRoofMaterial(),
+    psyche: new THREE.MeshBasicMaterial({
+      map: psycheTexture(133),
+      side: THREE.BackSide,
+    }),
+    signGrand: new THREE.MeshBasicMaterial({
+      map: signTexture({ title: "THE GRAND TOP", sub: "ALL UNDER ONE ROOF", colour: "#ff2fb4", icon: "eye", seed: 135 }),
       side: THREE.DoubleSide,
     }),
     // blacklight signs: painted words on black, unlit so they glow

@@ -145,6 +145,25 @@ export const CARNIVAL = {
 };
 
 /**
+ * The Grand Top: the one tent over the fighting bowl. Its roof is a vortex of
+ * colour on eight masts stood on the fence round the tiers, so it reaches out
+ * over the walkway and up far above every other tent and ride in the yard.
+ * `r` is the eave radius, `eave` and `peak` the heights in metres, `mastR` the
+ * ring the masts stand on and `orbY` the height of the mirrored orb hung in the
+ * middle of the bowl.
+ */
+export const GRAND_TOP = {
+  x: RING.x,
+  z: RING.z,
+  r: 20.6,
+  eave: 19.6,
+  peak: 40,
+  mastR: 15.0,
+  masts: 8,
+  orbY: 24.5,
+};
+
+/**
  * The three big rides: a scrap big wheel, a helter-skelter and a wall of death.
  * They stand out past the midway where the ground is still free, tall enough to
  * be seen from the walkway over the plots. `r` is the ground each one needs.

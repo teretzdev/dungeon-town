@@ -24,6 +24,7 @@ import { buildRides, rideLayout } from "./rides.js";
 import { buildWrecks, wreckLayout } from "./wrecks.js";
 import { buildBigRides } from "./bigrides.js";
 import { buildCoolWorld } from "./coolworld.js";
+import { buildGrandTop } from "./grandtop.js";
 
 const TAU = Math.PI * 2;
 
@@ -98,6 +99,7 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
   const showground = buildShowground(root, mats, { baseY });
   const spooks = buildSpooks(root, mats, { baseY });
   const carnival = buildCarnival(root, mats, { baseY });
+  const grandTop = buildGrandTop(root, mats, { baseY });
   // the three big rides take their ground first, then the small tents and signs,
   // then the wreck belt fills what is left
   const bigs = BIG_RIDES.map((r) => ({ x: r.x, z: r.z, r: r.r }));
@@ -273,6 +275,7 @@ export function buildSettlement(root, mats, { field, motion, baseY = WALL_BASE }
     showground,
     spooks,
     carnival,
+    grandTop,
     rides: rideInfo,
     wrecks: wreckInfo,
     bigRides: bigInfo,

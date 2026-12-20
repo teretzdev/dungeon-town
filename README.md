@@ -172,6 +172,30 @@ Each has a sawdust floor, tyre or rag dressing, and its name on a blacklit sign
 facing the bowl (`signWheel`, `signHelter`, `signWall`). `signTexture` now shrinks
 long names to fit the board, so no name is cut off at the edge.
 
+### The Grand Top
+
+One tent roofs the fighting bowl: a single cone of vortex cloth 20.6 m in radius
+at the eave and 40 m at the peak, on eight masts stood on the fence round the
+tiers (`GRAND_TOP` in `src/plan.js`, built in `src/grandtop.js`). It is twice
+as wide and twice as high as any other tent in the yard, and it reaches out past
+the ring walkway, so the bowl sits under it.
+
+- The roof cloth is `vortexTexture` (spinning arms and warped rings in hot
+  carnival colour), tiled six times round the cone, on a standard material that
+  takes the sun.
+- The lining under it is `psycheTexture` on an unlit material: neon spirals on
+  near-black cloth and a ringed eye at the peak, so the ceiling glows from below.
+- Inside hang three rings of neon at the pitch of the roof, eighteen spiralling
+  ribbons off them, and a mirrored orb on a cable over the middle of the bowl
+  with three tilted neon hoops.
+- A fringe of cloth hangs round the eave between two neon rings, with a THE
+  GRAND TOP board over the north gate side. Sixteen steel ribs run from the peak
+  to the eave; the masts and ribs cast shadow, the cloth does not, so the bowl,
+  the tiers and the walkway keep their light.
+- The test checks the size against every other tent, that the roof passes the
+  walkway edge, that the eave clears the helter chute, and that the masts stand
+  clear of the slide and its stops.
+
 ### The two scenes
 
 `/` is the base stronghold. `/?variant=war` is the war-party variant on the same

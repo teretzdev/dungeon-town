@@ -26,6 +26,8 @@ import {
   BIG_RIDES,
   COOL,
   HELTER_ROUTE,
+  GRAND_TOP,
+  SHOWGROUND,
   PORTAL_SHUTS,
   BOWL_GATES,
 } from "../src/plan.js";
@@ -270,6 +272,28 @@ test("every plot door on the ring side is shut", () => {
     const rd = Math.hypot(sh.x - RING.x, sh.z - RING.z);
     assert.ok(rd > RING.rMid + 1.5, `${s.id} shut stands on the ring walkway`);
   }
+});
+
+test("the Grand Top roofs the bowl and is the biggest tent in the yard", () => {
+  // it stands over the middle of the bowl
+  assert.equal(GRAND_TOP.x, RING.x);
+  assert.equal(GRAND_TOP.z, RING.z);
+  // wider and higher than every other tent, by a long way
+  for (const t of CARNIVAL.tents) {
+    assert.ok(GRAND_TOP.r > t.r * 2, `${t.id} is close in width to the Grand Top`);
+    assert.ok(GRAND_TOP.peak > t.peak * 2, `${t.id} is close in height to the Grand Top`);
+  }
+  assert.ok(GRAND_TOP.r > SHOWGROUND.bigTop.r * 2, "the showground top is close in width");
+  assert.ok(GRAND_TOP.r > SHOWGROUND.sideshow.r * 4, "the sideshow is close in width");
+  // the roof reaches past the outer edge of the walkway
+  assert.ok(GRAND_TOP.r > RING.rOuter + 0.3, "the roof stops short of the walkway");
+  // the eave clears the floodlight masts and the top of the helter chute
+  assert.ok(GRAND_TOP.eave > HELTER_ROUTE.top + 8, "the eave hangs too low over the walkway");
+  // the masts stand on the fence round the tiers, clear of the slide and its stops
+  assert.ok(GRAND_TOP.mastR <= RING.rFence && GRAND_TOP.mastR > RING.rTier, "the masts miss the fence round the tiers");
+  assert.ok(HELTER_ROUTE.radius - GRAND_TOP.mastR > 2.5, "a mast stands in the way of the slide");
+  // the orb hangs over the middle of the bowl, well under the roof
+  assert.ok(GRAND_TOP.orbY > 12 && GRAND_TOP.orbY < GRAND_TOP.peak - 8, "the orb does not hang under the roof");
 });
 
 test("the carnival rides stand clear of everything", () => {
