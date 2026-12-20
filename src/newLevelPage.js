@@ -29,7 +29,7 @@ const pct = (v, total) => `${((v / total) * 100).toFixed(2)}%`;
 /* ------------------------------------------------------------ the lede */
 
 const lede = document.getElementById("nlLede");
-lede.textContent = `${NEW_LEVEL.tagline} A new 3D level built from the live WorldSmith session (5 scenes) and the live WorldSmith procgen map (10 rooms). The rooms are groups of buildings on islands in a spiked pit. You cannot walk between them: every link is a crossing — planks, spring pads, a funhouse tube, a coaster track or a service chute. Each island has fences with a door frame and sign at every crossing. Status: draft-unapproved. The built park does not change.`;
+lede.textContent = `${NEW_LEVEL.tagline} A new 3D level built from the live WorldSmith session (5 scenes) and the live WorldSmith procgen map (10 rooms). The rooms are groups of buildings on islands in a spiked pit. You cannot walk between them: every link is a crossing — planks, spring pads, a funhouse tube, a coaster track or a service chute. Select a room to highlight its crossings, then click a crossing or its Cross button to ride across. Use Walk the route to ride the whole 18-step map walk. Each island has fences with a door frame and sign at every crossing. Status: draft-unapproved. The built park does not change.`;
 
 /* ------------------------------------------------------- the map toggle */
 
@@ -77,10 +77,90 @@ legend.append(
 /* --------------------------------------------------------- room details */
 
 const roomCard = document.getElementById("nlRoom");
+const travelEl = document.getElementById("nlTravel");
+const KIND_LABEL = { plank: "Planks over pits", spring: "Spring pads", slide: "Funhouse tube", chute: "Service chute", coaster: "Coaster track" };
+let selectedId = NEW_LEVEL.entry;
+let travelTimer = 0;
+const play = { active: false, index: 0, timer: 0 };
+const playBtn = document.getElementById("nlPlay");
 
-function selectRoom(id) {
+function setTravelText(text, hold = 3200) {
+  if (!travelEl) return;
+  travelEl.textContent = text || "";
+  travelEl.classList.toggle("show", Boolean(text));
+  clearTimeout(travelTimer);
+  if (text && hold) {
+    travelTimer = setTimeout(() => {
+      if (!view?.traveling && !play.active) travelEl.classList.remove("show");
+    }, hold);
+  }
+}
+
+function stopPlay() {
+  if (!play.active) return;
+  play.active = false;
+  clearTimeout(play.timer);
+  playBtn?.classList.remove("on");
+  if (playBtn) playBtn.textContent = "Walk the route (ride crossings)";
+}
+
+/** Ride one crossing from `from` to `to`, then select the room we reach. */
+function travelTo(from, to, { onDone } = {}) {
+  if (!view) return;
+  const c = crossingFor(from, to);
+  const ride = view.travel(from, to, {
+    onArrive: (id) => {
+      selectRoom(id, { fromPlay: true });
+      setTravelText(`Arrived at room ${id}: ${roomById(id).title}.`, 2600);
+      onDone?.(id);
+    },
+  });
+  if (!ride) return;
+  setTravelText(`Riding ${c.name} by ${KIND_LABEL[c.kind].toLowerCase()} to room ${to}: ${roomById(to).title}…`, 0);
+}
+
+function stepPlay(delay) {
+  clearTimeout(play.timer);
+  play.timer = setTimeout(() => {
+    if (!play.active) return;
+    if (play.index >= NEW_LEVEL.route.length - 1) {
+      const last = NEW_LEVEL.route[NEW_LEVEL.route.length - 1];
+      stopPlay();
+      setTravelText(`End of the walk: room ${last}, ${roomById(last).title}.`, 3400);
+      return;
+    }
+    const from = NEW_LEVEL.route[play.index];
+    const to = NEW_LEVEL.route[play.index + 1];
+    play.index += 1;
+    travelTo(from, to, {
+      onDone: () => {
+        if (play.active) stepPlay(1000);
+      },
+    });
+  }, delay);
+}
+
+function startPlay() {
+  play.active = true;
+  play.index = 0;
+  if (view?.traveling) view.stopTravel();
+  if (playBtn) {
+    playBtn.classList.add("on");
+    playBtn.textContent = "Stop the walk";
+  }
+  selectRoom(NEW_LEVEL.route[0], { fromPlay: true });
+  setTravelText("Walking the map from room 1. Riding each crossing in turn.", 0);
+  stepPlay(1300);
+}
+
+playBtn?.addEventListener("click", () => (play.active ? stopPlay() : startPlay()));
+
+function selectRoom(id, { fromPlay = false } = {}) {
+  if (!fromPlay) stopPlay();
+  selectedId = id;
   const room = roomById(id);
   view?.focusRoom(id);
+  view?.highlightRoom(id);
   for (const [rid, m] of markers) {
     m.classList.toggle("on", rid === id);
     m.setAttribute("aria-pressed", String(rid === id));
@@ -110,6 +190,16 @@ function selectRoom(id) {
         " ",
         h("strong", { text: c.name }),
         ` to room ${n} (${other.title}): ${c.note}`,
+        h("br", {}),
+        h("button", {
+          type: "button",
+          class: "nl-go",
+          onclick: () => {
+            stopPlay();
+            travelTo(room.id, n);
+          },
+          text: `Cross to room ${n} →`,
+        }),
       ]);
     })),
     h("ul", { class: "nl-points" }, room.points.map((p) => h("li", { text: p }))),
@@ -187,7 +277,6 @@ for (const scene of NEW_LEVEL.scenes) {
 /* ----------------------------------------------- crossings and 3D view */
 
 const crossingsEl = document.getElementById("nlCrossings");
-const KIND_LABEL = { plank: "Planks over pits", spring: "Spring pads", slide: "Funhouse tube", chute: "Service chute", coaster: "Coaster track" };
 crossingsEl.append(
   h(
     "span",
@@ -196,9 +285,19 @@ crossingsEl.append(
       h("strong", { text: "Crossings (you cannot walk across the pit): " }),
       ...NEW_LEVEL.crossings.map((c, i) => [
         i ? " · " : "",
-        h("button", { type: "button", class: "nl-chip", onclick: () => selectRoom(c.from), title: `Rooms ${c.from} to ${c.to}` }, [
-          `${KIND_LABEL[c.kind]}: ${c.name} (${c.from}–${c.to})`,
-        ]),
+        h(
+          "button",
+          {
+            type: "button",
+            class: "nl-chip",
+            title: `Ride ${c.name} from room ${c.from} to room ${c.to}`,
+            onclick: () => {
+              stopPlay();
+              travelTo(c.from, c.to);
+            },
+          },
+          [`${KIND_LABEL[c.kind]}: ${c.name} (${c.from}–${c.to})`],
+        ),
       ]),
     ],
   ),
@@ -206,6 +305,8 @@ crossingsEl.append(
 
 document.querySelectorAll(".nl-views [data-view]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    stopPlay();
+    view?.stopTravel();
     document.querySelectorAll(".nl-views [data-view]").forEach((b) => b.classList.toggle("on", b === btn));
     view?.setView(btn.dataset.view);
   });
@@ -222,4 +323,15 @@ foot.append(
 );
 
 selectRoom(NEW_LEVEL.entry);
-view = createNewLevelView(document.getElementById("nl3d"), { onSelect: (id) => selectRoom(id) });
+view = createNewLevelView(document.getElementById("nl3d"), {
+  onSelect: (id) => selectRoom(id),
+  onCrossing: (cid) => {
+    const c = NEW_LEVEL.crossings.find((x) => x.id === cid);
+    if (!c) return;
+    stopPlay();
+    const from = selectedId === c.to ? c.to : c.from;
+    const to = from === c.from ? c.to : c.from;
+    travelTo(from, to);
+  },
+});
+view.highlightRoom(NEW_LEVEL.entry);

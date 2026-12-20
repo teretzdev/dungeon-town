@@ -81,6 +81,47 @@ export function layoutCrossings(rooms = layoutRooms()) {
   });
 }
 
+/**
+ * The path a traveller takes across one crossing, in world metres: eye height
+ * over the planks, the launch arc of the spring pads, the inside of the tube
+ * or chute, and a seat in the coaster train.
+ */
+export function crossingPath(c) {
+  const S = c.start;
+  const E = c.end;
+  const mix = (t) => ({ x: S.x + (E.x - S.x) * t, z: S.z + (E.z - S.z) * t });
+  const pts = [];
+  if (c.kind === "plank") {
+    // a low hop over the boards; short door-to-door walks hop higher so the camera
+    // clears the door signs and shows the pit below
+    const lift = c.gap < 3.5 ? 4.2 : 1.1;
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const p = mix(t);
+      pts.push(V(p.x, 2.6 + Math.sin(t * Math.PI) * lift, p.z));
+    }
+  } else if (c.kind === "spring") {
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      const p = mix(t);
+      pts.push(V(p.x, 1.4 + Math.pow(Math.sin(t * Math.PI), 0.8) * 4.6, p.z));
+    }
+  } else if (c.kind === "slide" || c.kind === "chute") {
+    const arc = c.kind === "slide" ? 2.6 : 1.2;
+    const a = mix(0.28);
+    const m = mix(0.5);
+    const b = mix(0.72);
+    pts.push(V(S.x, 0.55, S.z), V(a.x, arc * 0.8, a.z), V(m.x, arc, m.z), V(b.x, arc * 0.8, b.z), V(E.x, 0.55, E.z));
+  } else {
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const p = mix(t);
+      pts.push(V(p.x, 1.6 + Math.sin(Math.min(1, Math.max(0, t)) * Math.PI) * 4.6, p.z));
+    }
+  }
+  return new THREE.CatmullRomCurve3(pts);
+}
+
 function signTexture(text, sub, colour) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -176,6 +217,7 @@ export function buildNewLevelGroup() {
   /* ---------------------------------------------------------- the rooms */
 
   const roomGroups = new Map();
+  const crossingDots = new Map();
 
   for (const room of rooms) {
     const g = new THREE.Group();
@@ -240,14 +282,33 @@ export function buildNewLevelGroup() {
     root.add(g);
     const colour = SCENE_COLOUR[c.a.scene];
     const ctx = { woodMat, postMat, neon, colour };
+    g.userData.crossingId = c.id;
     if (c.kind === "plank") addPlank(g, c, ctx);
     else if (c.kind === "spring") addSpring(g, c, ctx);
     else if (c.kind === "slide") addSlide(g, c, ctx, 2.6, 1.15);
     else if (c.kind === "chute") addSlide(g, c, ctx, 1.2, 1.05, true);
     else if (c.kind === "coaster") addCoaster(g, c, ctx);
+
+    // guide dots along the crossing, shown when either end room is selected
+    const path = crossingPath(c);
+    const dots = new THREE.Group();
+    dots.name = `crossing-dots-${c.id}`;
+    dots.visible = false;
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfff2a8 });
+    const inside = c.kind === "slide" || c.kind === "chute";
+    const dotCount = c.kind === "plank" ? 9 : 15;
+    for (let i = 1; i < dotCount; i++) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(inside ? 0.4 : 0.36, 8, 6), dotMat);
+      dot.position.copy(path.getPointAt(i / dotCount));
+      // tubes hide their centre from outside, so their dots ride above the roof
+      if (inside) dot.position.y += 1.45;
+      dots.add(dot);
+    }
+    g.add(dots);
+    crossingDots.set(c.id, dots);
   }
 
-  return { root, rooms: roomGroups, crossings, sceneColours: SCENE_CSS, roomColours: SCENE_CSS };
+  return { root, rooms: roomGroups, crossings, crossingDots, sceneColours: SCENE_CSS, roomColours: SCENE_CSS };
 }
 
 /* ---------------------------------------------------------------- fences */
@@ -727,7 +788,7 @@ export const VIEW_POINTS = {
 };
 
 /** Mount the draft level in a container and return handles to drive it. */
-export function createNewLevelView(container, { onSelect } = {}) {
+export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
   renderer.setSize(container.clientWidth || 640, container.clientHeight || 520);
@@ -758,12 +819,17 @@ export function createNewLevelView(container, { onSelect } = {}) {
   cyan.position.set(-8, 14, -28);
   scene.add(pink, lime, cyan);
 
-  const { root, rooms } = buildNewLevelGroup();
+  const { root, rooms, crossingDots } = buildNewLevelGroup();
   scene.add(root);
 
-  const byId = new Map(layoutRooms().map((r) => [r.id, r]));
+  const roomList = layoutRooms();
+  const byId = new Map(roomList.map((r) => [r.id, r]));
+  const crossingsWorld = layoutCrossings(roomList);
+  const crossingById = new Map(crossingsWorld.map((c) => [c.id, c]));
   const goalPos = new THREE.Vector3();
   const goalTarget = new THREE.Vector3();
+  let trip = null;
+  const clock = new THREE.Clock();
 
   function snap() {
     camera.position.copy(goalPos);
@@ -785,10 +851,58 @@ export function createNewLevelView(container, { onSelect } = {}) {
     goalPos.set(r.wx + 12, 20, r.wz - side * 26);
   }
 
+  /** Show the guide dots of every crossing that touches this room. */
+  function highlightRoom(id) {
+    for (const c of crossingsWorld) {
+      const dots = crossingDots.get(c.id);
+      if (dots) dots.visible = c.from === id || c.to === id;
+    }
+  }
+
+  /**
+   * Travel across one crossing between two linked rooms. The camera rides the
+   * crossing path: over the planks, on the spring arc, inside the tube or
+   * chute, or in a coaster car. Calls `onArrive(to)` when it reaches the far
+   * room. Returns the crossing or null.
+   */
+  function travel(from, to, { onArrive } = {}) {
+    const c = crossingsWorld.find((x) => (x.from === from && x.to === to) || (x.from === to && x.to === from));
+    if (!c) return null;
+    const curve = crossingPath(c);
+    const dir = c.from === from && c.to === to ? 1 : -1;
+    const speed = { plank: 0.36, spring: 0.4, slide: 0.3, chute: 0.32, coaster: 0.3 }[c.kind] || 0.34;
+    trip = {
+      curve,
+      dir,
+      started: clock.elapsedTime,
+      duration: Math.max(1.5, Math.min(5, c.gap * speed)),
+      from,
+      to,
+      crossing: c,
+      onArrive,
+    };
+    controls.enabled = false;
+    // keep the selected room's crossing glow on while we ride
+    highlightRoom(c.from);
+    highlightRoom(c.to);
+    return c;
+  }
+
+  /** Stop a ride in its tracks and hand the camera back to orbit controls. */
+  function stopTravel() {
+    if (!trip) return;
+    trip = null;
+    controls.enabled = true;
+    goalPos.copy(camera.position);
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    goalTarget.copy(camera.position).addScaledVector(dir, 10);
+  }
+
   setView("overview");
   snap();
 
-  // click a room or building to select it
+  // click a room, building or crossing to select it or ride across it
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let down = null;
@@ -804,21 +918,42 @@ export function createNewLevelView(container, { onSelect } = {}) {
     const hits = raycaster.intersectObjects(root.children, true);
     for (const hit of hits) {
       let o = hit.object;
-      while (o && o.userData.roomId === undefined) o = o.parent;
+      while (o && o.userData.roomId === undefined && o.userData.crossingId === undefined) o = o.parent;
       if (o && o.userData.roomId !== undefined) {
         onSelect?.(o.userData.roomId);
+        break;
+      }
+      if (o && o.userData.crossingId !== undefined) {
+        onCrossing?.(o.userData.crossingId);
         break;
       }
     }
   });
 
-  const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     const raw = clock.getDelta();
-    const k = 1 - Math.exp(-Math.min(raw, 1) * 8);
-    camera.position.lerp(goalPos, k);
-    controls.target.lerp(goalTarget, k);
-    controls.update();
+    if (trip) {
+      const t = Math.min(1, (clock.elapsedTime - trip.started) / trip.duration);
+      const u = trip.dir > 0 ? t : 1 - t;
+      const pos = trip.curve.getPointAt(Math.min(1, Math.max(0, u)));
+      const aheadU = Math.min(1, Math.max(0, u + trip.dir * 0.03));
+      const ahead = trip.curve.getPointAt(aheadU);
+      camera.position.copy(pos);
+      camera.lookAt(ahead.x, ahead.y - 0.55, ahead.z);
+      if (t >= 1) {
+        const done = trip;
+        trip = null;
+        controls.enabled = true;
+        focusRoom(done.to);
+        controls.target.copy(camera.position);
+        done.onArrive?.(done.to, done.crossing);
+      }
+    } else {
+      const k = 1 - Math.exp(-Math.min(raw, 1) * 8);
+      camera.position.lerp(goalPos, k);
+      controls.target.lerp(goalTarget, k);
+      controls.update();
+    }
     renderer.render(scene, camera);
   });
 
@@ -835,6 +970,13 @@ export function createNewLevelView(container, { onSelect } = {}) {
   return {
     setView,
     focusRoom,
+    highlightRoom,
+    travel,
+    stopTravel,
+    crossingById,
+    get traveling() {
+      return Boolean(trip);
+    },
     dispose() {
       renderer.setAnimationLoop(null);
       observer.disconnect();

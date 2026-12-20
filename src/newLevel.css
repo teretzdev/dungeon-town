@@ -89,6 +89,34 @@ a {
   padding: 12px;
 }
 
+.nl-stage-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.nl-travel {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  padding: 8px 11px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #ffe9a8;
+  background: rgba(14, 12, 18, 0.9);
+  border: 1px solid rgba(255, 214, 107, 0.55);
+  border-radius: 2px;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.nl-travel.show {
+  opacity: 1;
+  transform: none;
+}
+
 .nl-stage {
   position: relative;
   width: 100%;
@@ -112,6 +140,35 @@ a {
   justify-content: space-between;
   align-items: center;
   margin-top: 10px;
+}
+
+.nl-bar-right {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nl-play.on {
+  background: #ff8a3d;
+  border-color: #ff8a3d;
+}
+
+.nl-go {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #14120f;
+  background: #ffd66b;
+  border: 1px solid #ffd66b;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.nl-go:hover {
+  background: #ffe9a8;
 }
 
 .nl-views {

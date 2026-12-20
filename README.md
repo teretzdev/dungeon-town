@@ -297,6 +297,8 @@ approval before they join the base park.
 
 `src/newLevelBuild.js` builds the level in 3D. Each room is a group of 3–5 buildings on an island in a spiked pit, with a neon rim, a fence round the island and a door frame, lintel and room sign at every crossing. A player cannot walk from one island to the next: every map link is its own crossing — boards over the pit (`plank`), spring launch pads (`spring`), a striped funhouse tube (`slide`), a ribbed service chute (`chute`), or a short neon coaster track (`coaster`). The page also shows the WorldSmith map PNG with the room markers and scene colours, the room details, the walk, and the five scene cards with the read-aloud text, features, monsters, NPCs, traps, puzzles and loot from the session. Click a room or building in 3D, a marker on the map, or a step of the walk to select it.
 
+Every crossing can be used. Selecting a room makes the guide dots of its crossings glow in 3D. Click a crossing in 3D, or a "Cross to room N" button in the room card, and the camera rides the crossing path: over the planks, along the spring launch arc, inside the funhouse tube or service chute, or in a seat on the coaster. When the ride ends, the far room is selected. "Walk the route (ride crossings)" rides the full 18-step map walk, pausing at each room; click again to stop. The crossing chips under the 3D view also start a ride from the first end.
+
 The session says the Warden Morale save repeats at the start of each klown turn; the built park repeats it at the end of each 6 s turn. This difference is noted in the draft.
 
 ### Slow motion

@@ -21,7 +21,10 @@
 
     <main class="nl-main">
       <section class="nl-stage-panel" aria-label="New level 3D draft">
-        <div class="nl-stage" id="nl3d"></div>
+        <div class="nl-stage-wrap">
+          <div class="nl-stage" id="nl3d"></div>
+          <div class="nl-travel" id="nlTravel" aria-live="polite"></div>
+        </div>
         <div class="nl-stage-bar">
           <div class="nl-views">
             <button type="button" data-view="overview" class="on">Overview</button>
@@ -30,7 +33,10 @@
             <button type="button" data-view="keep">Keep</button>
             <button type="button" data-view="top">Top</button>
           </div>
-          <button type="button" id="nlMapToggle" class="nl-toggle" aria-pressed="false">WorldSmith map</button>
+          <div class="nl-bar-right">
+            <button type="button" id="nlPlay" class="nl-toggle nl-play">Walk the route (ride crossings)</button>
+            <button type="button" id="nlMapToggle" class="nl-toggle" aria-pressed="false">WorldSmith map</button>
+          </div>
         </div>
         <div class="nl-map-panel" id="nlMapPanel" hidden>
           <div class="nl-map-wrap" id="nlMap"></div>
