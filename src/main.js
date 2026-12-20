@@ -10,8 +10,16 @@ import {
 } from "./mapWall.js";
 import { buildSite } from "./buildScene.js";
 import { buildLevelData } from "./levelData.js";
-import { skyTexture } from "./textures.js";
-import { RING as BOWL, ringPoint } from "./plan.js";
+import { skyTexture, duskSkyTexture } from "./textures.js";
+import {
+  RING as BOWL,
+  ringPoint,
+  CARNIVAL,
+  SUMP_ALLEY,
+  section,
+  sectionPoint,
+  portalOf,
+} from "./plan.js";
 import { helterRideCourse, helterRidePose } from "./ride.js";
 
 const app = document.getElementById("app");
@@ -32,10 +40,16 @@ app.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const sky = skyTexture();
 sky.mapping = THREE.EquirectangularReflectionMapping;
+const nightSky = duskSkyTexture();
+nightSky.mapping = THREE.EquirectangularReflectionMapping;
 scene.background = sky;
 
+// the day sky and the dusk sky each light the scene, so the night switch can
+// swap both the backdrop and the reflections the metal picks up
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromEquirectangular(sky).texture;
+const envDay = pmrem.fromEquirectangular(sky).texture;
+const envNight = pmrem.fromEquirectangular(nightSky).texture;
+scene.environment = envDay;
 scene.environmentIntensity = 0.55;
 scene.fog = new THREE.Fog(0xb0aa9d, 210, 700);
 
@@ -161,14 +175,15 @@ sun.shadow.normalBias = 0.06;
 sun.target.position.set(centre.x, 0, centre.y);
 scene.add(sun, sun.target);
 
-scene.add(new THREE.HemisphereLight(0xb9cddb, 0x594936, 1.7));
+const hemi = new THREE.HemisphereLight(0xb9cddb, 0x594936, 1.7);
+scene.add(hemi);
 
 const rim = new THREE.DirectionalLight(0xd7dee4, 1.0);
 rim.position.set(centre.x + 120, 56, centre.y - 120);
 scene.add(rim);
 
 // build it
-const { root, field, war, motion, settlement } = buildSite({ variant: WAR ? "war" : "base" });
+const { root, mats, field, war, motion, settlement } = buildSite({ variant: WAR ? "war" : "base" });
 scene.add(root);
 
 document.getElementById("cars").textContent = field.count.toLocaleString("en-GB");
@@ -336,6 +351,118 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && ride.active) stopRide();
 });
 
+/* ------------------------------------------- the dusk and blacklight switch */
+
+// One key (N), or the Dusk button under the ride button, drops the sun to a
+// violet moon, turns the sky, fog, fill and reflections to night, and lights
+// six violet lamps over the blacklight end: two under the midway canopy, one at
+// the Crooked House front, one in the blacklight tent, one at the gate arch and
+// one down the alley. The unlit neon, signs and UV paint then show at full
+// strength, and the bulbs and blacklight tubes brighten.
+const DAY = {
+  fog: scene.fog.color.clone(),
+  sunColor: sun.color.clone(),
+  sunIntensity: sun.intensity,
+  hemiSky: hemi.color.clone(),
+  hemiGround: hemi.groundColor.clone(),
+  hemiIntensity: hemi.intensity,
+  rimColor: rim.color.clone(),
+  rimIntensity: rim.intensity,
+  env: scene.environmentIntensity,
+  glow: mats.uvGlow.opacity,
+  lamp: mats.lamp.color.clone(),
+  uvLamp: mats.uvLamp.color.clone(),
+};
+const DUSK = {
+  fog: new THREE.Color(0x160f2c),
+  sunColor: new THREE.Color(0x93a2e6),
+  sunIntensity: 0.62,
+  hemiSky: new THREE.Color(0x41348a),
+  hemiGround: new THREE.Color(0x171029),
+  hemiIntensity: 1.15,
+  rimColor: new THREE.Color(0x8a5cff),
+  rimIntensity: 0.85,
+  env: 0.26,
+  glow: 0.62,
+  lamp: mats.lamp.color.clone().multiplyScalar(1.25),
+  uvLamp: mats.uvLamp.color.clone().multiplyScalar(1.5),
+};
+
+// the violet blacklight lamps stand at the spots the UV tubes and hoods mark;
+// they sit in the scene at zero strength by day, so the switch costs no rebuild
+const duskLamps = [];
+{
+  const fh = section("funhouse");
+  const a = portalOf(fh).angle;
+  const lampAt = (x, y, z, intensity, distance) => {
+    const lamp = new THREE.PointLight(0xb064ff, 0, distance, 2);
+    lamp.position.set(x, y, z);
+    lamp.userData.dusk = intensity;
+    lamp.name = "blacklight lamp";
+    scene.add(lamp);
+    duskLamps.push(lamp);
+  };
+  // two under the black canopy over the funhouse stretch of the midway
+  for (const t of [a - 0.22, a + 0.22]) {
+    const p = ringPoint(t, BOWL.rMid + 0.4);
+    lampAt(p.x, WALL_BASE + 3.4, p.z, 34, 17);
+  }
+  // over the UV clowns at the Crooked House front
+  const front = sectionPoint(fh, 0.4, 5.8);
+  lampAt(front.x, WALL_BASE + 4.0, front.z, 34, 18);
+  // inside the blacklight tent of the Dark Carnival
+  const tent = CARNIVAL.tents.find((t) => t.id === "blacklight");
+  lampAt(tent.x, WALL_BASE + 4.2, tent.z, 46, 22);
+  // at the klown face on the gate arch, and down the crooked alley
+  lampAt(11.2, WALL_BASE + 4.4, -45.2, 26, 15);
+  const alley = SUMP_ALLEY[3];
+  lampAt(alley.x, WALL_BASE + 3.0, alley.z, 26, 15);
+}
+
+const dusk = { active: false };
+const duskButton = document.getElementById("duskToggle");
+
+function setDusk(on) {
+  on = Boolean(on);
+  const k = on ? DUSK : DAY;
+  dusk.active = on;
+  scene.fog.color.copy(k.fog);
+  sun.color.copy(k.sunColor);
+  sun.intensity = k.sunIntensity;
+  hemi.color.copy(k.hemiSky);
+  hemi.groundColor.copy(k.hemiGround);
+  hemi.intensity = k.hemiIntensity;
+  rim.color.copy(k.rimColor);
+  rim.intensity = k.rimIntensity;
+  scene.background = on ? nightSky : sky;
+  scene.environment = on ? envNight : envDay;
+  scene.environmentIntensity = k.env;
+  mats.uvGlow.opacity = k.glow;
+  mats.lamp.color.copy(k.lamp);
+  mats.uvLamp.color.copy(k.uvLamp);
+  for (const lamp of duskLamps) lamp.intensity = on ? lamp.userData.dusk : 0;
+  if (duskButton) {
+    duskButton.textContent = on ? "Back to daylight (N)" : "Dusk · blacklight (N)";
+    duskButton.classList.toggle("on", on);
+    duskButton.setAttribute("aria-pressed", String(on));
+  }
+}
+
+function toggleDusk() {
+  setDusk(!dusk.active);
+}
+
+duskButton?.addEventListener("click", toggleDusk);
+window.addEventListener("keydown", (event) => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  const el = event.target;
+  if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+  if (event.key === "n" || event.key === "N") {
+    event.preventDefault();
+    toggleDusk();
+  }
+});
+
 // handles for scripted stills: lets a screenshot tool frame the yard exactly
 window.riverwatch = {
   scene,
@@ -349,6 +476,9 @@ window.riverwatch = {
   ride,
   startRide,
   stopRide,
+  dusk,
+  setDusk,
+  toggleDusk,
   jump(pos, target) {
     camera.position.copy(pos);
     controls.target.copy(target);

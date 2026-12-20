@@ -224,6 +224,20 @@ whole number of flaps per loop so it repeats clean:
   live-only and not in the baked GLB clip; the turning parts and the flags are
   node motion and bake into the clip like the cranes and jets.
 
+### Dusk and blacklight switch
+
+One key toggles dusk: press `N`, or the Dusk button under the ride button. The
+switch dims the sun to a cool violet moon, drops the hemisphere and rim fill,
+swaps the sky and reflections to a dusk gradient (`duskSkyTexture` in
+`src/textures.js`), darkens the fog, and turns on six violet blacklight lamps:
+two under the midway canopy over the funhouse stretch, one over the UV clowns
+at the Crooked House front, one inside the blacklight tent, one at the gate arch
+face and one down the alley. The UV tubes and haze cones brighten and the warm
+bulbs rise a step, so all the unlit neon, signs and UV paint show at full
+strength against the dark. The lamps sit in the scene at zero by day, so the
+switch only changes light strengths and textures, with no rebuild. Press `N`
+again, or the button, to return to daylight.
+
 ### The two scenes
 
 `/` is the base stronghold. `/?variant=war` is the war-party variant on the same

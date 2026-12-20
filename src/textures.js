@@ -1947,3 +1947,25 @@ export function skyTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/** Dusk sky for the night switch: indigo high up, violet and a rose band at the horizon. */
+export function duskSkyTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 16;
+  canvas.height = 512;
+  const g = canvas.getContext("2d");
+  const grd = g.createLinearGradient(0, 0, 0, 512);
+  grd.addColorStop(0, "#070417");
+  grd.addColorStop(0.34, "#160b39");
+  grd.addColorStop(0.48, "#34165f");
+  grd.addColorStop(0.52, "#6b2a80");
+  grd.addColorStop(0.55, "#b04088");
+  grd.addColorStop(0.6, "#2c1549");
+  grd.addColorStop(0.78, "#170e2c");
+  grd.addColorStop(1, "#0f0a1d");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 16, 512);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
