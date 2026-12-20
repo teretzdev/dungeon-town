@@ -210,6 +210,158 @@ export const HELTER_ROUTE = {
 };
 
 /**
+ * The Klown Keep: a walled pen in the south-west of the yard with one locked
+ * gate (it opens only when the riddle is answered while carrying the key that
+ * lies under the big top), an open stage door on the east side and an open back
+ * door on the south side. `w` and `d` are the outside sizes of the wall
+ * rectangle, `gate` and `doors` are the openings.
+ */
+export const WARD = {
+  id: "klown-keep",
+  name: "The Klown Keep",
+  x: -18.5,
+  z: 43,
+  w: 10,
+  d: 11,
+  wallH: 3.2,
+  wallT: 0.4,
+  gate: { id: "klown-gate", x: -18.5, z: 37.5, w: 4.0, h: 4.4, locked: true },
+  doors: [
+    { id: "east-door", x: -13.5, z: 45.5, w: 2.4, h: 2.8, side: "east" },
+    { id: "back-door", x: -16.5, z: 48.5, w: 2.2, h: 2.6, side: "south" },
+  ],
+  // the oversized key lies on a crate inside the big top, near the tunnel stop
+  key: { id: "big-top-key", x: 34.1, z: 23.2, y: 1.05 },
+};
+
+/**
+ * The Tilted Teacup Exchange from WorldSmith: a cracked 30 ft porcelain teacup
+ * on its side on a chipped saucer, west of the keep. The mouth opens toward the
+ * yard (`yaw`), with a chain-ladder up to the rim, a 12 ft (3.66 m) counter, a
+ * 4 ft teaspoon door bar and narrow aisles outside. `groundR` is the ground the
+ * piece needs; `cupLen`, `cupR` and `saucerR` are the main sizes in metres.
+ */
+export const TEACUP = {
+  id: "teacup-exchange",
+  name: "The Tilted Teacup Exchange",
+  x: -42,
+  z: 43,
+  yaw: 2.45,
+  cupLen: 6.4,
+  cupR: 2.42,
+  saucerR: 4.4,
+  counterH: 3.66,
+  spoonLen: 1.22,
+  groundR: 5.0,
+  owner: 'Mags "Teeth" Volgrin',
+};
+
+/**
+ * The Junkyard Carnival Klown block from WorldSmith: six klowns, 14 to 17 ft
+ * tall (4.27 to 5.18 m), gaunt with whiplike limbs, a UV-white face, black
+ * sockets, cyan eye pins, a pink/orange/cyan/lime hat, a striped suit, and a
+ * cleaver or a mallet. `modelHeight` is the unscaled height of the figure in
+ * `src/expansion.js`, so scale = height / modelHeight. Warden Morale: if the
+ * warden head is hit or broken, each klown that can see or hear it makes a
+ * DC 13 Wisdom save (+1) or panics for 60 s, repeating the save each 6 s turn.
+ */
+export const KLOWN_SPEC = {
+  name: "Junkyard Carnival Klown",
+  count: 6,
+  modelHeight: 3.74,
+  feet: { min: 14, max: 17 },
+  metres: { min: 14 * 0.3048, max: 17 * 0.3048 },
+  hats: ["pink", "orange", "cyan", "lime"],
+  weapons: ["cleaver", "mallet"],
+  heights: [4.3, 4.5, 4.7, 4.9, 5.15, 4.4],
+  moraleDC: 13,
+  wisSaveBonus: 1,
+  panicSeconds: 60,
+  turnSeconds: 6,
+  senseRange: 18,
+};
+
+/**
+ * The warden head on its post at the back of the keep. It is an object, not a
+ * creature: AC 12, 24 hp, and each hit deals 8 damage, so it breaks on the
+ * third hit. Each click rolls a d20 attack against AC 12: a roll of 12 or more
+ * hits (a natural 20 always hits, a natural 1 always misses). A miss deals no
+ * damage and triggers no Warden Morale save. Every hit and the breaking hit
+ * trigger Warden Morale.
+ */
+export const WARDEN_HEAD = { ac: 12, hp: 24, hitDamage: 8 };
+
+/** Warden head attack roll: a d20 against AC 12. True when the attack hits. */
+export function wardenAttackHits(d20, ac = WARDEN_HEAD.ac) {
+  return d20 === 20 || (d20 !== 1 && d20 >= ac);
+}
+
+/** Warden Morale save: d20 + Wisdom bonus (+1) against DC 13. */
+export function wardenSave(d20, bonus = KLOWN_SPEC.wisSaveBonus, dc = KLOWN_SPEC.moraleDC) {
+  return d20 + bonus >= dc;
+}
+
+/**
+ * The Klownlock Gate puzzle from WorldSmith. The padlock wears the riddle; the
+ * answer is "The key" and the oversized key from the big top must be carried.
+ * A wrong answer or a bad pick triggers the teeth trap and the gate sulks for a
+ * minute. After it is open, a second click trips the hidden mechanism: the
+ * leaves snap shut, teeth bar the gate and it stays sealed for 10 minutes.
+ */
+export const GATE_PUZZLE = {
+  title: "The Klownlock Gate of the Showground Big Top",
+  intro: "NO FREE ENTRY, NO FREE EXIT, NO FUN WITHOUT A KEY.",
+  whisper: "Riddle me in, riddle me out, sugar.",
+  riddle:
+    "I laugh without lungs, bite without hunger, and open only for the one who carries me home.",
+  answer: "The key",
+  wrong: ["A klown", "A padlock"],
+  lockoutMs: 60000,
+  sealMs: 600000,
+  teethDamage: "2d6",
+  saveDC: 14,
+  reward:
+    "a neon-circus cache worth 300 gp: junk jewellery, bottled fuel and a sealed ticket tin",
+};
+
+/**
+ * Spiked pits closing the gaps round the keep: the west and east corridors,
+ * the flank east of the gate and the two approaches to the back door.
+ */
+export const PITS = [
+  { id: "pit-west", x: -25.05, z: 43.0, r: 1.3 },
+  { id: "pit-east", x: -9.6, z: 40.5, r: 1.7 },
+  { id: "pit-gate", x: -15.8, z: 35.0, r: 1.6 },
+  { id: "pit-south-east", x: -7.8, z: 45.5, r: 1.7 },
+  { id: "pit-south-west", x: -20.0, z: 50.3, r: 1.4 },
+];
+
+/**
+ * Two neon blacklight coasters on the grit outside the moat, on the east and
+ * south-west sides. `span` is half the track width, `height` the tall point of
+ * the loop above the grit, `turns` whole circuits each 24 s loop.
+ */
+export const COASTERS = [
+  { id: "bone-rattler", name: "THE BONE RATTLER", x: 79, z: 22, rot: 0.55, span: 10.5, height: 13, turns: 2, paint: "pink-cyan" },
+  { id: "violet-comet", name: "THE VIOLET COMET", x: -66, z: 80, rot: -0.4, span: 10.5, height: 15, turns: 2, paint: "lime-violet" },
+];
+
+/** Track point of a coaster loop at phase t (0..1), in world metres. */
+export function coasterPoint(site, t) {
+  const a = t * Math.PI * 2;
+  // a figure-eight plan, so the track crosses itself at two different heights
+  const lx = site.span * Math.sin(a);
+  const lz = site.span * 0.52 * Math.sin(2 * a);
+  const y =
+    2.4 +
+    site.height * 0.58 * (0.5 - 0.5 * Math.cos(a - 0.6)) +
+    1.7 * Math.pow(Math.sin(3 * a + 1), 2);
+  const c = Math.cos(site.rot);
+  const s = Math.sin(site.rot);
+  return { x: site.x + lx * c - lz * s, y, z: site.z + lx * s + lz * c };
+}
+
+/**
  * The cartoon corner, in the bright flat ink of Cool World: a painted city front
  * at the north gate, doodle cards on posts round the yard, and a checkerboard
  * patch of floor. `r` is the ground each piece needs.

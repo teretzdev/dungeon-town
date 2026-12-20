@@ -3,13 +3,16 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import {
   POLY,
+  GATES,
   distToEdge,
   insidePoly,
   closestOnPath,
 } from "../src/mapWall.js";
 import { rideLayout } from "../src/rides.js";
-import { helterRideCourse, helterRidePose, rideProgress } from "../src/ride.js";
+import { helterRideCourse, tunnelRideCourse, helterRidePose, rideProgress } from "../src/ride.js";
 import { wreckLayout } from "../src/wrecks.js";
+import { existsSync, readFileSync } from "node:fs";
+import { WORLDSMITH_PARTS, BASELINE_TEMPLATE, worldsmithPack } from "../src/worldsmith.js";
 import {
   RING,
   SECTIONS,
@@ -31,6 +34,17 @@ import {
   SHOWGROUND,
   PORTAL_SHUTS,
   BOWL_GATES,
+  WARD,
+  PITS,
+  COASTERS,
+  TEACUP,
+  KLOWN_SPEC,
+  WARDEN_HEAD,
+  wardenAttackHits,
+  wardenSave,
+  GATE_PUZZLE,
+  coasterPoint,
+  plotGap,
 } from "../src/plan.js";
 
 /** The yard helpers take 2D points, where z is y. */
@@ -216,6 +230,28 @@ test("the helter-skelter ride follows the chute from the top deck to the mat", (
   assert.ok(course.duration > 15 && course.duration < 45, `the ride takes ${course.duration} s`);
 });
 
+test("the mirror tunnel ride runs from the tunnel mouth into the big top", () => {
+  const course = tunnelRideCourse();
+  const [from, to] = SHOWGROUND.tunnel;
+  const top = SHOWGROUND.bigTop;
+  // it starts just outside the tunnel mouth, at walk height
+  assert.ok(Math.hypot(course.start.x - from.x, course.start.z - from.z) < 2.6, "the tunnel ride does not start at the mouth");
+  assert.ok(Math.abs(course.start.y - (course.baseY + 1.67)) < 0.01, "the tunnel ride does not start at eye height");
+  // the path goes through the tunnel, round the big top and stops in the middle
+  const samples = [];
+  for (let i = 0; i <= 120; i++) samples.push(course.curve.getPointAt(i / 120));
+  const nearTunnelEnd = Math.min(...samples.map((p) => Math.hypot(p.x - to.x, p.z - to.z)));
+  assert.ok(nearTunnelEnd < 1.2, "the tunnel ride misses the tunnel end");
+  const insideTop = samples.filter((p) => Math.hypot(p.x - top.x, p.z - top.z) < 4.5).length;
+  assert.ok(insideTop > 15, "the tunnel ride does not enter the big top");
+  for (const p of samples) assert.ok(p.y > course.baseY + 1.4, "the tunnel ride camera goes underground");
+  assert.ok(Math.hypot(course.stand.x - top.x, course.stand.z - top.z) < 0.01, "the tunnel ride does not stop in the big top");
+  const end = helterRidePose(course, 1);
+  assert.ok(end.pos.distanceTo(course.stand) < 1e-4, "the tunnel ride does not settle at the stop");
+  assert.ok(end.look.distanceTo(course.endLook) < 1e-4, "the tunnel ride does not settle facing the porch");
+  assert.ok(course.duration > 8 && course.duration < 30, `the tunnel ride takes ${course.duration} s`);
+});
+
 test("the walkway is shut between the stops, so the slide is the only way on", () => {
   const r = HELTER_ROUTE;
   // one shut for each stretch of walkway between two stops
@@ -360,4 +396,213 @@ test("the reserved ground is inside the wall or on its line", () => {
     const inside = insidePoly(flat(c), POLY);
     assert.ok(inside || distToEdge(flat(c), POLY) < 4, `reserved ground at ${c.x},${c.z} is out in the field`);
   }
+});
+
+test("the Klown Keep stands clear of the plots, tents and wall, with one locked gate", () => {
+  const x0 = WARD.x - WARD.w / 2;
+  const x1 = WARD.x + WARD.w / 2;
+  const z0 = WARD.z - WARD.d / 2;
+  const z1 = WARD.z + WARD.d / 2;
+  for (const [x, z] of [
+    [x0, z0],
+    [x1, z0],
+    [x1, z1],
+    [x0, z1],
+    [WARD.x, WARD.z],
+  ]) {
+    assert.equal(insidePoly(flat({ x, z }), POLY), true, `keep corner ${x},${z} is outside the wall`);
+    assert.ok(distToEdge(flat({ x, z }), POLY) >= 4, `keep corner ${x},${z} is too close to the wall`);
+    assert.ok(plotGap(x, z) >= 2, `keep corner ${x},${z} crowds a territory plot`);
+    for (const t of CARNIVAL.tents) {
+      assert.ok(Math.hypot(x - t.x, z - t.z) > t.r + 1, `keep corner ${x},${z} sits under tent ${t.id}`);
+    }
+  }
+  // the locked gate is on the north wall, the open doors on the east and south
+  assert.equal(WARD.gate.locked, true);
+  assert.equal(WARD.gate.z, z0);
+  assert.ok(WARD.gate.x > x0 && WARD.gate.x < x1);
+  assert.ok(WARD.doors.every((d) => !d.locked), "only one door needs a key");
+  const east = WARD.doors.find((d) => d.side === "east");
+  const south = WARD.doors.find((d) => d.side === "south");
+  assert.equal(east.x, x1);
+  assert.ok(east.z > z0 && east.z < z1);
+  assert.equal(south.z, z1);
+  assert.ok(south.x > x0 && south.x < x1);
+});
+
+test("the key lies under the big top, near the tunnel stop", () => {
+  const top = SHOWGROUND.bigTop;
+  const d = Math.hypot(WARD.key.x - top.x, WARD.key.z - top.z);
+  assert.ok(d > 1.5 && d < top.r - 1.5, `key is ${d.toFixed(1)} m from the big-top centre`);
+  assert.equal(insidePoly(flat(WARD.key), POLY), true);
+});
+
+test("the spiked pits close the gaps round the keep without blocking a door", () => {
+  assert.ok(PITS.length >= 4, "not enough pits to restrict the keep");
+  const x0 = WARD.x - WARD.w / 2;
+  const x1 = WARD.x + WARD.w / 2;
+  const z0 = WARD.z - WARD.d / 2;
+  const z1 = WARD.z + WARD.d / 2;
+  const all = PITS.concat(WARD.doors);
+  for (const pit of PITS) {
+    assert.equal(insidePoly(flat(pit), POLY), true, `${pit.id} is outside the wall`);
+    assert.ok(distToEdge(flat(pit), POLY) >= 3.5, `${pit.id} is too close to the wall`);
+    assert.ok(plotGap(pit.x, pit.z) >= 1, `${pit.id} sits on a plot`);
+    const dx = Math.max(x0 - pit.x, 0, pit.x - x1);
+    const dz = Math.max(z0 - pit.z, 0, pit.z - z1);
+    assert.ok(Math.hypot(dx, dz) > pit.r, `${pit.id} overlaps the keep wall`);
+    for (const t of CARNIVAL.tents) {
+      assert.ok(Math.hypot(pit.x - t.x, pit.z - t.z) > t.r + 1, `${pit.id} sits under tent ${t.id}`);
+    }
+    for (const other of all) {
+      if (other === pit) continue;
+      const gap = Math.hypot(pit.x - other.x, pit.z - other.z) - pit.r - (other.w || 0) / 2;
+      assert.ok(gap > 0.6, `${pit.id} blocks ${other.id || "another pit"}`);
+    }
+  }
+});
+
+test("the two outer coasters run on the grit outside the moat", () => {
+  assert.ok(COASTERS.length >= 2, "need a couple of coasters");
+  for (const site of COASTERS) {
+    let hi = 0;
+    let lo = Infinity;
+    for (let i = 0; i < 96; i++) {
+      const p = coasterPoint(site, i / 96);
+      assert.equal(insidePoly(flat(p), POLY), false, `${site.id} track point at ${p.x.toFixed(1)},${p.z.toFixed(1)} is inside the wall`);
+      assert.ok(distToEdge(flat(p), POLY) >= 12, `${site.id} track point is in the moat`);
+      for (const g of GATES) {
+        assert.ok(Math.hypot(p.x - g.at.x, p.z - g.at.y) > 18, `${site.id} track crosses the approach to ${g.name}`);
+      }
+      hi = Math.max(hi, p.y);
+      lo = Math.min(lo, p.y);
+    }
+    assert.ok(hi >= site.height * 0.78 && hi <= site.height + 2, `${site.id} hill is ${hi.toFixed(1)} m high`);
+    assert.ok(lo > 1.8, `${site.id} track dips too low: ${lo.toFixed(1)} m`);
+  }
+  const [a, b] = COASTERS;
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 80, "the two coasters stand together");
+});
+
+test("the tilted teacup shop stands on free ground west of the keep", () => {
+  assert.equal(openGround(TEACUP.x, TEACUP.z, TEACUP.groundR), true, "the teacup shop has no room");
+  assert.ok(distToEdge(flat(TEACUP), POLY) > TEACUP.groundR + 3, "the shop crowds the wall");
+  assert.ok(Math.abs(TEACUP.counterH - 12 * 0.3048) < 0.02, "the counter is not 12 ft high");
+  assert.ok(Math.abs(TEACUP.spoonLen - 4 * 0.3048) < 0.02, "the teaspoon is not 4 ft long");
+  assert.ok(TEACUP.cupLen + TEACUP.saucerR > 9, "the shop is not about 30 ft across");
+  const toKeep = Math.max(
+    Math.abs(TEACUP.x - WARD.x) - WARD.w / 2,
+    Math.abs(TEACUP.z - WARD.z) - WARD.d / 2,
+    0,
+  );
+  assert.ok(toKeep > TEACUP.groundR, "the shop overlaps the keep");
+  for (const pit of PITS) {
+    assert.ok(
+      Math.hypot(TEACUP.x - pit.x, TEACUP.z - pit.z) > TEACUP.groundR + pit.r,
+      `the shop sits on ${pit.id}`,
+    );
+  }
+  for (const t of CARNIVAL.tents) {
+    assert.ok(
+      Math.hypot(TEACUP.x - t.x, TEACUP.z - t.z) > TEACUP.groundR + t.r,
+      `the shop sits under tent ${t.id}`,
+    );
+  }
+});
+
+test("the klowns match the WorldSmith monster block", () => {
+  assert.equal(KLOWN_SPEC.count, 6);
+  assert.equal(KLOWN_SPEC.heights.length, KLOWN_SPEC.count);
+  assert.equal(new Set(KLOWN_SPEC.hats).size, 4);
+  assert.deepEqual([...KLOWN_SPEC.hats].sort(), ["cyan", "lime", "orange", "pink"]);
+  for (const w of ["cleaver", "mallet"]) assert.ok(KLOWN_SPEC.weapons.includes(w));
+  for (const h of KLOWN_SPEC.heights) {
+    assert.ok(h >= 14 * 0.3048 && h <= 17 * 0.3048, `a klown is ${h} m tall, outside 14-17 ft`);
+    assert.ok(h > 3 && h < 6);
+  }
+  assert.ok(KLOWN_SPEC.modelHeight > 3.5 && KLOWN_SPEC.modelHeight < 4);
+  assert.equal(KLOWN_SPEC.panicSeconds, 60);
+  assert.equal(KLOWN_SPEC.moraleDC, 13);
+});
+
+test("the warden head uses the Warden Morale rule from the monster block", () => {
+  // each click rolls a d20 attack against AC 12; a miss does no damage and
+  // triggers no save. Each hit and the breaking hit trigger the save; it
+  // breaks on the third hit.
+  assert.equal(WARDEN_HEAD.ac, 12);
+  assert.equal(wardenAttackHits(1), false);
+  assert.equal(wardenAttackHits(11), false);
+  assert.equal(wardenAttackHits(12), true);
+  assert.equal(wardenAttackHits(19), true);
+  assert.equal(wardenAttackHits(20), true);
+  assert.equal(WARDEN_HEAD.hp / WARDEN_HEAD.hitDamage, 3);
+  assert.ok(WARDEN_HEAD.hp % WARDEN_HEAD.hitDamage === 0);
+  // DC 13 Wisdom save with a +1 bonus: 11 fails (12), 12 saves (13)
+  assert.equal(KLOWN_SPEC.wisSaveBonus, 1);
+  assert.equal(wardenSave(11), false);
+  assert.equal(wardenSave(12), true);
+  assert.equal(wardenSave(1), false);
+  assert.equal(wardenSave(20), true);
+  // panicked for 1 minute, repeats the save at the end of each 6 s turn
+  assert.equal(KLOWN_SPEC.panicSeconds, 60);
+  assert.equal(KLOWN_SPEC.turnSeconds, 6);
+  // every klown in the keep can see or hear the warden head
+  assert.ok(KLOWN_SPEC.senseRange >= Math.hypot(WARD.w, WARD.d));
+  // the exits are the two open doors; the locked gate is not an exit
+  assert.equal(WARD.doors.length, 2);
+  assert.ok(WARD.doors.every((d) => !d.locked));
+  assert.equal(WARD.gate.locked, true);
+});
+
+test("the Klown Gate riddle is the way to unlock the gate", () => {
+  const p = GATE_PUZZLE;
+  assert.equal(p.answer, "The key");
+  assert.ok(p.riddle.includes("laugh") && p.riddle.includes("carries me home"));
+  assert.ok(p.wrong.length >= 2);
+  assert.ok(!p.wrong.includes(p.answer), "a wrong answer is the right one");
+  assert.ok(p.intro.includes("NO FUN WITHOUT A KEY"));
+  assert.equal(p.lockoutMs, 60000);
+  assert.equal(p.sealMs, 600000);
+  assert.ok(p.reward.includes("300 gp"));
+});
+
+test("every WorldSmith part has a saved generator copy with a prompt and the baseline", () => {
+  const ids = new Set();
+  for (const p of WORLDSMITH_PARTS) {
+    assert.ok(p.id && !ids.has(p.id), `duplicate or empty part id ${p.id}`);
+    ids.add(p.id);
+    assert.ok(p.prompt && p.prompt.length > 60, `${p.id} has no usable prompt`);
+    assert.ok(
+      ["existing", "draft-unapproved"].includes(p.status),
+      `${p.id} has an unknown status ${p.status}`,
+    );
+    assert.ok(/^(content|image)\//.test(p.generator), `${p.id} has no WorldSmith generator`);
+    assert.ok(Number.isFinite(p.anchor.x) && Number.isFinite(p.anchor.z), `${p.id} has no anchor`);
+    const file = `worldsmith/generators/${p.id}.md`;
+    assert.equal(existsSync(file), true, `${file} is missing`);
+    const text = readFileSync(file, "utf8");
+    assert.ok(text.includes(p.prompt), `${file} does not hold its prompt`);
+    assert.ok(text.includes("worldsmith.io/generator/"), `${file} has no generator link`);
+    assert.ok(text.includes("Baseline template"), `${file} has no baseline template`);
+  }
+  // every existing attraction family is covered
+  const altIds = { shops: "exchange", funhouse: "crooked-house", fair: "thrill-yard" };
+  for (const s of SECTIONS) {
+    assert.ok(ids.has(s.id) || ids.has(altIds[s.id]), `no part for territory ${s.id}`);
+  }
+  for (const t of CARNIVAL.tents) assert.ok(ids.has(`carnival-${t.id}`), `no part for tent ${t.id}`);
+  for (const c of COASTERS) assert.ok(ids.has(c.id), `no part for coaster ${c.id}`);
+  for (const id of ["teacup-shop", "klown-keep", "klown-gate", "big-top-key", "killer-klowns", "spiked-pits"]) {
+    assert.ok(ids.has(id), `no draft part ${id}`);
+  }
+  // the saved copies stay in sync with the source and with the JSON pack
+  for (const p of WORLDSMITH_PARTS) {
+    assert.ok(existsSync(`worldsmith/generators/${p.id}.md`), `missing copy ${p.id}`);
+  }
+  assert.ok(existsSync("worldsmith/parts.json"), "worldsmith/parts.json is missing");
+  assert.ok(existsSync("worldsmith/ATTRACTIONS.md"), "worldsmith/ATTRACTIONS.md is missing");
+  const pack = worldsmithPack();
+  assert.equal(pack.parts.length, WORLDSMITH_PARTS.length);
+  assert.ok(BASELINE_TEMPLATE.graphics.every((g) => existsSync(g)), "a baseline still is missing");
+  assert.ok(pack.parts.some((p) => p.status === "draft-unapproved"), "the draft expansion is not marked");
 });

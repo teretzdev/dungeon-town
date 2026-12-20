@@ -7,6 +7,8 @@ import { buildMoat, buildBridges, buildGatehouses, buildCranes, buildWatchtowers
 import { buildWarMachines } from "./warMachines.js";
 import { makeMaterials } from "./materials.js";
 import { Motion } from "./motion.js";
+import { buildVisitors } from "./visitors.js";
+import { buildExpansion } from "./expansion.js";
 
 /**
  * The whole salvage stronghold as one group: moat and banks, the raised pad,
@@ -37,6 +39,10 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
   buildCranes(root, field, mats, POLY, WALL_BASE, motion);
   buildWatchtowers(root, mats, POLY, WALL_BASE);
   const settlement = buildSettlement(root, mats, { field, motion, baseY: WALL_BASE });
+  const visitors = buildVisitors(root, mats, { baseY: WALL_BASE, motion });
+  // added on top of the finished park: the Klown Keep, its pits, the big-top
+  // key and two outer coasters. Nothing already built is moved or replaced.
+  const expansion = buildExpansion(root, mats, { baseY: WALL_BASE, motion });
 
   let war = null;
   if (variant === "war") {
@@ -78,5 +84,5 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
     if (o.isMesh && noShadow.has(o.material)) o.castShadow = false;
   });
 
-  return { root, mats, field, war, motion, settlement };
+  return { root, mats, field, war, motion, settlement, visitors, expansion };
 }

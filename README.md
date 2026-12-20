@@ -21,6 +21,10 @@ body is modelled procedurally.
 - `files/` — the finished models (`dungeon-town.blend`, `dungeon-town.glb`), every
   render as PNG and JPEG, and `index.html`, the gallery page that shows them all.
   `level-3d.html` is the interactive model viewer.
+- `worldsmith/` — the level as WorldSmith parts (`parts.json`), a saved generator
+  copy per part under `generators/`, and `ATTRACTIONS.md`, the list of every
+  attraction and everything going on. `npm run worldsmith` rewrites them from
+  `src/worldsmith.js`.
 
 ## Riverwatch — the Scrapring (web scene)
 
@@ -163,7 +167,11 @@ and the wreck belt keep clear of them.
   and down onto the mat, where the orbit controls take over level. Escape or
   any view button stops the ride. `src/ride.js` builds that camera course from
   the same `HELTER_ROUTE` numbers as the built chute, so the ride follows the
-  board.
+  board. The mirror tunnel ride uses the same course code and camera pose
+  (`tunnelRideCourse` in `src/ride.js`): it starts at the tunnel mouth, follows
+  the bent mirrors into the big top, laps inside the tent and stops on the
+  centre ring. Click the tunnel, use the Ride the mirror tunnel button or press
+  `M`.
 - **The plot doors are shut too**: each territory opens onto the ring by a
   crooked door run, so a shut stands at its front where that run ends
   (`PORTAL_SHUTS` in `src/plan.js`). These are timber hoarding and steel rail
@@ -171,8 +179,9 @@ and the wreck belt keep clear of them.
   WAY ROUND board. No plot gives a way round the ring. The gate avenue stays
   open: it is the way in from outside, not a way round the bowl.
 - **Wall of death**: a 24-panel drum of neon stripes and black, a blacklit mural
-  inside, neon rings, a gate with a ramp, a rail round the top, two bikes waiting
-  outside, and a pylon with a klown face so the ride shows above the camp.
+  inside, neon rings, a gate with a ramp, a rail round the top, two stunt bikes
+  that circle the top rim, and a pylon with a klown face so the ride shows above
+  the camp. Click the drum and the bikes speed up for a while.
 
 Each has a sawdust floor, tyre or rag dressing, and its name on a blacklit sign
 facing the bowl (`signWheel`, `signHelter`, `signWall`). `signTexture` now shrinks
@@ -202,6 +211,81 @@ the ring walkway, so the bowl sits under it.
   walkway edge, that the eave clears the helter chute, and that the masts stand
   clear of the slide and its stops.
 
+### The Klown Keep and the outer coasters
+
+Added on top of the finished park in `src/expansion.js` — nothing already built
+is moved or replaced. These parts are drafts for approval (`status:
+"draft-unapproved"` in `src/worldsmith.js`).
+
+- **The Klown Keep** (`WARD` in `src/plan.js`): a hoarding pen 10 m x 11 m at
+  (-18.5, 43) in the south-west, walls 3.2 m tall, poster boards in a steel frame
+  with a UV strip. A giant pink klown head about 12 m tall crowns the north gate;
+  a lime warden head stands at the back.
+- **One locked gate, two open doors**: the Klown Gate on the north face is shut
+  and padlocked. The east stage door and the south back door stand open.
+- **The gate riddle (from the WorldSmith puzzle)**: clicking the locked gate
+  opens a riddle panel: “I laugh without lungs, bite without hunger, and open
+  only for the one who carries me home.” A wrong answer (“A klown”, “A padlock”)
+  or “Pick the lock” trips the teeth trap: the gate bites, honks and sulks for a
+  minute (60 s). The right answer is “The key”, but it only opens while you carry
+  the oversized key.
+- **The big-top key**: an oversized glowing key (about 2.3 m) turns slowly on a
+  crate inside the Showground Big Top at (34.1, 23.2), beside the tunnel ride
+  stop. Click it to take it. Answer “The key” at the gate and it swings open, the
+  padlock disappears and a 300 gp neon stash shows in the threshold (junk
+  jewellery, bottled fuel, a sealed ticket tin). Click the open gate again and
+  the hidden mechanism snaps it shut behind barred teeth for 10 minutes, then it
+  opens again. The HUD shows the key count and the gate state.
+- **Killer klowns**: six Junkyard Carnival Klowns from the WorldSmith monster
+  block stand inside the keep, 14–17 ft tall (4.3–5.2 m): gaunt with whiplike
+  limbs, UV-white faces, black socket hollows, cyan eye pins, pink, orange, cyan
+  or lime hats, striped suits with stitched patches and caution tape, and
+  cleavers or mallets. They sway and stomp in place. The lime warden head at
+  the back is an object (AC 12, 24 hp, 8 damage a hit, so it breaks on the third
+  hit). Each click rolls a d20 attack against AC 12: 12 or more hits, a natural
+  1 misses and a natural 20 hits. A miss deals no damage and triggers no
+  Warden Morale save. The head leans and jolts with each hit and falls when it
+  breaks. Every hit and the breaking hit trigger Warden Morale from the stat
+  block: each klown that
+  can see or hear it (within 18 m) makes a DC 13 Wisdom save (+1) or panics for
+  1 minute. A panicked klown uses its turn (6 s) to move toward the nearest exit
+  (the east stage door or the south back door); if no exit is open, it runs at
+  the nearest non-klown creature (the viewer) and attacks with reckless abandon.
+  It repeats the DC 13 Wisdom save at the end of each of its turns. The note
+  line reports the hp left and how many klowns fail the save; the HUD shows
+  “Warden hurt” and “Warden broken”.
+- **The Tilted Teacup Exchange** (`TEACUP`): the draft shop from the WorldSmith
+  shop generator, built at (-42, 43) west of the keep. A cracked 30 ft porcelain
+  teacup on its side on a chipped saucer: gilt rim, chain-ladder to the mouth,
+  tilted shelves of paint bottles, a 12 ft (3.66 m) counter with a bucket and
+  pulley, 4 ft teaspoon door bars, neon fungus and violet lanterns. Outside,
+  rusted ride-cars, busted mannequins, signs and wind-up klown heads make narrow
+  aisles. Click the shop for Mags “Teeth” Volgrin’s stock line.
+- **Spiked pits** (`PITS`): five black holes with UV orange rims, bone spikes and
+  warning boards close the west and east corridors, the gate flank and the two
+  back-door approaches.
+- **Outer coasters** (`COASTERS`): two neon blacklight figure-eight coasters on
+  the grit outside the moat — The Bone Rattler (east, 13 m tall, pink and cyan)
+  and The Violet Comet (south-west, 15 m tall, lime and violet). Each runs two
+  three-car trains with skull noses and has a billboard facing the yard.
+- **Tests**: the keep, key, pits and coaster tracks are checked against the wall,
+  moat, gates, plots and tents in `test/plan.test.js`.
+
+### WorldSmith parts
+
+`src/worldsmith.js` maps every part of the park to a worldsmith.io generator
+(world, encounter, shop, monster, NPC, treasure, trap, puzzle, dungeon), with its
+anchor, size, strange-scale note, a prompt and a status. `npm run worldsmith`
+writes `worldsmith/parts.json`, one saved generator copy per part under
+`worldsmith/generators/`, and `worldsmith/ATTRACTIONS.md` — the list of every
+attraction and everything going on. The baseline template in each generator
+copy points at the current stills (`files/riverwatch-junkyard-3d.webp`,
+`files/riverwatch-dusk-3d.webp`, `files/riverwatch-dusk-spook.webp`,
+`files/riverwatch-junkyard-plan.webp`) and the GLB. WorldSmith custom generators
+are marked coming soon and no public API was found, so the copies hold the
+prompts and settings. Draft parts are marked `draft-unapproved` and wait for
+approval before they join the base park.
+
 ### Slow motion
 
 Park motion runs on the same 24 s loop (`src/motion.js`), with whole turns or a
@@ -226,17 +310,76 @@ whole number of flaps per loop so it repeats clean:
 
 ### Dusk and blacklight switch
 
-One key toggles dusk: press `N`, or the Dusk button under the ride button. The
-switch dims the sun to a cool violet moon, drops the hemisphere and rim fill,
-swaps the sky and reflections to a dusk gradient (`duskSkyTexture` in
-`src/textures.js`), darkens the fog, and turns on six violet blacklight lamps:
-two under the midway canopy over the funhouse stretch, one over the UV clowns
-at the Crooked House front, one inside the blacklight tent, one at the gate arch
-face and one down the alley. The UV tubes and haze cones brighten and the warm
-bulbs rise a step, so all the unlit neon, signs and UV paint show at full
-strength against the dark. The lamps sit in the scene at zero by day, so the
+Press `N`, the Dusk button, or open `/?dusk=1` to start at night. The switch
+blends every light, the fog, the reflections and the sky over about 1.5 s
+(`DUSK_FADE` in `src/main.js`): the sun dims to a cool violet moon, the
+hemisphere and rim fill drop, the fog darkens, the reflections swap from the
+day sky to the dusk sky, and six violet blacklight lamps come up: two under the
+midway canopy over the funhouse stretch, one over the UV clowns at the Crooked
+House front, one inside the blacklight tent, one at the gate arch face and one
+down the alley. The UV tubes and haze cones brighten and the warm bulbs rise a
+step, so all the unlit neon, signs and UV paint show at full strength against
+the dark. The backdrop is one blended canvas (`drawSky`): the day sky under the
+dusk sky (`duskSkyTexture` in `src/textures.js`), which adds a pale moon with a
+halo and 520 stars. The canvas is drawn on a sky dome round the yard, so it
+redraws as night falls. The lamps sit in the scene at zero by day, so the
 switch only changes light strengths and textures, with no rebuild. Press `N`
-again, or the button, to return to daylight.
+or the button again for daylight. With reduced motion the change is instant.
+
+### Clicking the park
+
+The pointer picks the nearest tagged piece under the cursor and the piece
+answers:
+
+- **Big wheel** — the wheel and its scrap cars speed up for a while.
+- **Wall of death** — the two bikes on the rim speed up for a while.
+- **Grand Top** — the roof, rings and hoops speed up for a while.
+- **Big tents** — a warm lamp inside the tent turns on or off.
+- **Helter-skelter and mirror tunnel** — the matching camera ride starts.
+
+A click runs only when the pointer moves less than 6 px, so a drag does not
+fire it. The kicks are node motion (`Motion.kick` in `src/motion.js`), so the
+baked GLB clip is unchanged.
+
+### The guided tour
+
+The Tour button, or `T`, flies the camera through nine views — big tops,
+mirror tunnel, blacklight, funhouse, carnival, high bridge, midway, ring and
+3D — and pauses 5.2 s at each. A drag, a view button, a ride or `Escape` stops
+the tour where it is. With reduced motion the tour jump-cuts between views.
+
+### Visitors
+
+`src/visitors.js` adds live-only figures: twelve walking the midway, twelve
+waiting in queues at the four slide stops and sixteen in small groups round
+the bowl. They move on the 24 s loop through `motion.addLive`, so they cast no
+shadow and are not in the baked clip.
+
+### Keys and reduced motion
+
+- `1`–`5` — 3D, Ring, Midway, Show, Plan
+- `N` — dusk and blacklight
+- `T` — guided tour
+- `R` — helter-skelter ride, `M` — mirror tunnel ride
+- `S` — sound on or off
+- `Escape` — stop the ride or tour
+
+When the system asks for reduced motion (`prefers-reduced-motion: reduce`), view
+changes, the dusk switch and the tour jump straight to their end state instead
+of gliding.
+
+### Phone layout and weak graphics
+
+On a screen 640 px wide or less the panel starts folded to the title bar with a
+Menu button; Menu opens the full panel and Hide folds it again. On a slow draw
+the pixel ratio steps down from 1 to 0.8 and then 0.65 after half a second of
+slow frames (`adaptQuality` in `src/main.js`); shadows stay on.
+
+### Sound
+
+Sound is off until the visitor presses Sound or `S`. `src/sound.js` builds it
+with WebAudio only: a quiet filtered-noise crowd, a sixteen-note calliope loop,
+a bass line and a klaxon every 32 steps.
 
 ### The two scenes
 
@@ -260,12 +403,15 @@ plot and yaw, and the doorway where it meets the midway.
 
 Five camera presets: `3D` over the south-east corner, `Ring` from the sand,
 `Midway` along the crooked walkway, `Show` over the tents and `Plan` straight
-down. Four tour chips under them jump to one attraction each: the big tops, the
-mirror tunnel, the high bridge and the funhouse.
+down. They also answer to keys `1`–`5`. Six tour chips under them jump to one
+attraction each: the big tops, the mirror tunnel, the high bridge, the
+funhouse, the blacklight and the carnival.
 
 ### Assets
 
-Stills are WebP at 2048×1536, about 1.8 MB for all eight. Both GLBs are texture-
+Stills are WebP at 2048×1536, about 1.8 MB for all eight, plus two 1600×1200
+night stills (`riverwatch-dusk-3d.webp`, `riverwatch-dusk-spook.webp`) in the
+gallery. Both GLBs are texture-
 and meshopt-compressed (`gltf-transform webp` then `meshopt`): 963 kB and 1.09 MB
 against 5.2 MB and 7.0 MB raw. Each carries one 24 s loop, `riverwatch-loop`:
 the flamethrower jets flicker, the crane jibs slew, and the baled cars on the

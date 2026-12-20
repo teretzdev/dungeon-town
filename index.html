@@ -10,6 +10,7 @@
     <div id="app"></div>
 
     <div class="hud">
+      <button id="hudToggle" class="hud-toggle" type="button" aria-expanded="true">Hide</button>
       <p class="eyebrow" id="eyebrow">Riverwatch — the Scrapring</p>
       <h1 id="title">A settlement built round the ring</h1>
       <p class="blurb" id="blurb">
@@ -27,6 +28,8 @@
         <span id="sections">—</span> territories ·
         <span id="portals">—</span> crooked doors · one bowl
       </p>
+      <p class="quest" id="quest">Key 0/1 · Klown Gate locked</p>
+      <p class="note" id="note" role="status"></p>
       <p class="stats" id="ordnance" hidden>
         <span id="guns">—</span> heavy guns · <span id="flamers">—</span> flamethrowers ·
         <span id="trucks">—</span> box trucks · <span id="cranes">—</span> cranes
@@ -40,7 +43,10 @@
       </div>
 
       <button id="rideHelter" class="ride" type="button">Ride the helter-skelter</button>
+      <button id="rideTunnel" class="ride" type="button">Ride the mirror tunnel</button>
+      <button id="tourPark" class="tour-btn" type="button">Tour the park (T)</button>
       <button id="duskToggle" class="dusk" type="button" aria-pressed="false">Dusk · blacklight (N)</button>
+      <button id="soundToggle" class="sound" type="button" aria-pressed="false">Sound on (S)</button>
 
       <p class="tour">
         Tour:
@@ -53,7 +59,29 @@
       </p>
     </div>
 
-    <p class="hint" id="hint">drag to orbit · scroll to zoom · right-drag to pan</p>
+    <p class="hint" id="hint">drag to orbit · scroll to zoom · 1–5 views · N dusk · T tour</p>
+
+    <section class="gate-puzzle" id="gatePuzzle" hidden aria-label="The Klownlock Gate riddle">
+      <p class="gp-title">THE KLOWNLOCK GATE</p>
+      <p class="gp-text">
+        Two klown faces hold a yellow padlock. Faded letters read: “NO FREE ENTRY, NO FREE
+        EXIT, NO FUN WITHOUT A KEY.” A hidden speaker whispers: “Riddle me in, riddle me out,
+        sugar.”
+      </p>
+      <p class="gp-riddle" id="gateRiddle">
+        “I laugh without lungs, bite without hunger, and open only for the one who carries me home.”
+      </p>
+      <div class="gp-answers">
+        <button type="button" data-answer="The key">Say: “The key”</button>
+        <button type="button" data-answer="A klown">Say: “A klown”</button>
+        <button type="button" data-answer="A padlock">Say: “A padlock”</button>
+      </div>
+      <div class="gp-actions">
+        <button type="button" id="gatePick">Pick the lock (bad idea)</button>
+        <button type="button" id="gateClose">Step back</button>
+      </div>
+      <p class="gp-status" id="gatePuzzleStatus" role="status"></p>
+    </section>
 
     <script type="module" src="/src/main.js"></script>
   </body>
