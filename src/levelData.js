@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { POLY, GATES, TOWERS, perimeter, closestOnPath, WALL_BASE } from "./mapWall.js";
 import { planSummary } from "./plan.js";
+import { newLevelSummary } from "./newLevel.js";
 
 const round = (n, places = 2) => {
   const f = 10 ** places;
@@ -85,6 +86,8 @@ export function buildLevelData(root, { variant = "base" } = {}) {
     // the settlement inside the walls: the bowl, its six territories and the
     // doors where each one meets the crooked midway
     settlement: planSummary(),
+    // the new draft level from WorldSmith: the session scenes and the 10-room map
+    draftLevel: newLevelSummary(),
     objects,
     counts,
   };
