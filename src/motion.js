@@ -31,7 +31,10 @@ export class Motion {
     this.flaps = [];
     this.bobs = [];
     this.targets = [];
+    this.live = [];
     this.chase = null;
+    this._lastT = 0;
+    this._bake = false;
   }
 
   /** Give an animated node a unique name, so the baked clip can target it. */
@@ -78,7 +81,7 @@ export class Motion {
    */
   addWheel(node, phase = 0, turns = 1) {
     this._label(node, "wheel");
-    const entry = { node, phase, turns, base: node.rotation.z };
+    const entry = { node, phase, turns, base: node.rotation.z, kicks: [] };
     this.wheels.push(entry);
     this._channel(node, ["quaternion"], phase);
     return entry;
@@ -100,8 +103,41 @@ export class Motion {
    */
   addSpin(node, { turns = 1, phase = 0 } = {}) {
     this._label(node, "spin");
-    this.spins.push({ node, turns, phase, base: node.rotation.y });
+    const entry = { node, turns, phase, base: node.rotation.y, kicks: [] };
+    this.spins.push(entry);
     this._channel(node, ["quaternion"], phase);
+    return entry;
+  }
+
+  /**
+   * A short surge on a wheel or a spin: the part speeds up to about 1 + gain
+   * times its slow pace, then settles back on the loop. Live-only, so the
+   * baked clip stays a clean repeat.
+   */
+  kick(entry, { gain = 6, dur = 6 } = {}) {
+    if (!entry) return;
+    if (!entry.kicks) entry.kicks = [];
+    entry.kicks.push({ start: this._lastT, dur, gain });
+  }
+
+  /** Extra angle from any live kicks, so the part keeps turning as it settles. */
+  _kickAngle(entry, t) {
+    if (this._bake || !entry || !entry.kicks || !entry.kicks.length) return 0;
+    const omega = (TAU * entry.turns) / LOOP_SECONDS;
+    let extra = 0;
+    for (const k of entry.kicks) {
+      let x = (t - k.start) / k.dur;
+      if (x <= 0) continue;
+      if (x > 1) x = 1;
+      // integral of sin^2(pi x): the surge eases in and out
+      extra += omega * k.gain * k.dur * (x / 2 - Math.sin(TAU * x) / (2 * TAU));
+    }
+    return extra;
+  }
+
+  /** A live-only callback for one-way motion such as walkers; not in the clip. */
+  addLive(fn) {
+    this.live.push(fn);
   }
 
   /**
@@ -128,6 +164,7 @@ export class Motion {
 
   /** Put every moving part at its pose for time `t` in seconds. */
   update(t) {
+    this._lastT = t;
     const u = t / LOOP_SECONDS;
 
     for (const jet of this.jets) {
@@ -156,16 +193,16 @@ export class Motion {
     }
 
     for (const wheel of this.wheels) {
-      wheel.node.rotation.z = wheel.base + TAU * wheel.turns * u + wheel.phase;
+      wheel.node.rotation.z = wheel.base + TAU * wheel.turns * u + wheel.phase + this._kickAngle(wheel, t);
     }
 
     for (const rider of this.counters) {
       const d = rider.driver;
-      rider.node.rotation.z = rider.base - (TAU * d.turns * u + d.phase);
+      rider.node.rotation.z = rider.base - (TAU * d.turns * u + d.phase + this._kickAngle(d, t));
     }
 
     for (const spin of this.spins) {
-      spin.node.rotation.y = spin.base + TAU * spin.turns * u + spin.phase;
+      spin.node.rotation.y = spin.base + TAU * spin.turns * u + spin.phase + this._kickAngle(spin, t);
     }
 
     for (const flap of this.flaps) {
@@ -184,6 +221,8 @@ export class Motion {
       bob.node.rotation.z = bob.amp * Math.sin(TAU * 3 * u + p);
       bob.node.rotation.x = bob.amp * 0.55 * Math.sin(TAU * 5 * u + p * 1.3);
     }
+
+    for (const fn of this.live) fn(t, u);
   }
 
   /** Undo the last sampled pose, so the exported rest pose is clean. */
@@ -202,6 +241,7 @@ export class Motion {
     const times = [];
     const values = this.targets.map((target) => target.props.map(() => []));
 
+    this._bake = true;
     for (let i = 0; i <= steps; i++) {
       const t = (i / steps) * LOOP_SECONDS;
       times.push(t);
@@ -214,6 +254,7 @@ export class Motion {
         });
       });
     }
+    this._bake = false;
 
     const tracks = [];
     this.targets.forEach((target, k) => {

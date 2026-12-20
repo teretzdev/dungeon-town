@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { RING, BIG_RIDES, HELTER_ROUTE } from "./plan.js";
+import { RING, BIG_RIDES, HELTER_ROUTE, SHOWGROUND } from "./plan.js";
 import { WALL_BASE } from "./mapWall.js";
 
 const TAU = Math.PI * 2;
@@ -104,6 +104,89 @@ export function helterRideCourse(baseY = WALL_BASE) {
 }
 
 /**
+ * A second camera course for the mirror tunnel: in from the Bookmaker's Row
+ * side, through the bent tube of mirrors, out into the big top for one lap
+ * under the striped roof, then to a stop in the middle of the ring. It uses the
+ * same pose and easing as the helter-skelter, with a flatter look so the tunnel
+ * rings and the big top roof fill the view.
+ */
+export function tunnelRideCourse(baseY = WALL_BASE) {
+  const [from, to] = SHOWGROUND.tunnel;
+  const span = Math.hypot(to.x - from.x, to.z - from.z);
+  const dir = { x: (to.x - from.x) / span, z: (to.z - from.z) / span };
+  const side = { x: -dir.z, z: dir.x };
+  const bend = 1.8;
+  const bays = 4;
+  const EYE = 1.62;
+  const pathAt = (f) => {
+    const wobble = Math.sin(f * Math.PI) * bend;
+    return { x: from.x + (to.x - from.x) * f + side.x * wobble, z: from.z + (to.z - from.z) * f + side.z * wobble };
+  };
+
+  const points = [];
+  // a little way back from the mouth, at walk height
+  for (let i = 0; i <= 8; i++) {
+    const back = 2.4 * (1 - i / 8);
+    points.push(new THREE.Vector3(from.x - dir.x * back, baseY + EYE + 0.05, from.z - dir.z * back));
+  }
+  // through the bent tube of mirrors, over the floor board
+  for (let i = 1; i <= 16; i++) {
+    const p = pathAt(i / 16);
+    points.push(new THREE.Vector3(p.x, baseY + EYE, p.z));
+  }
+
+  // out into the big top, one lap round the ring under the roof, then in to the
+  // middle where the ride stops facing the porch and the bowl beyond it
+  const top = SHOWGROUND.bigTop;
+  const mouthAng = Math.atan2(to.z - top.z, to.x - top.x);
+  const loopR = 3.9;
+  const mouth = new THREE.Vector3(to.x, baseY + EYE, to.z);
+  const entry = new THREE.Vector3(
+    top.x + Math.cos(mouthAng) * loopR,
+    baseY + 2.0,
+    top.z + Math.sin(mouthAng) * loopR,
+  );
+  for (let i = 1; i <= 10; i++) points.push(mouth.clone().lerp(entry, i / 10));
+  for (let i = 1; i <= 72; i++) {
+    const f = i / 72;
+    const a = mouthAng + f * TAU;
+    points.push(
+      new THREE.Vector3(
+        top.x + Math.cos(a) * loopR,
+        baseY + 2.0 + 0.25 * Math.sin(f * Math.PI),
+        top.z + Math.sin(a) * loopR,
+      ),
+    );
+  }
+  const stand = new THREE.Vector3(top.x, baseY + EYE_STAND, top.z);
+  const lapEnd = entry.clone();
+  for (let i = 1; i <= 10; i++) points.push(lapEnd.lerp(stand, i / 10));
+
+  const curve = new THREE.CatmullRomCurve3(points, false, "centripetal");
+  curve.arcLengthDivisions = 1200;
+  const length = curve.getLength();
+  const duration = Math.round((length / 3.2) * 10) / 10;
+  const lookAng = Math.atan2(RING.z - top.z, RING.x - top.x);
+  const endLook = new THREE.Vector3(
+    top.x + Math.cos(lookAng) * 7,
+    baseY + 1.5,
+    top.z + Math.sin(lookAng) * 7,
+  );
+
+  return {
+    curve,
+    length,
+    duration,
+    start: points[0].clone(),
+    stand,
+    endLook,
+    baseY,
+    lookAhead: 3.6,
+    lookDrop: 0.22,
+  };
+}
+
+/**
  * Ease the ride: a soft start on the deck, a steady run, a soft stop on the mat.
  * `p` is time progress from 0 to 1.
  */
@@ -121,9 +204,9 @@ export function helterRidePose(course, p) {
   const t = Math.min(1, Math.max(0, p));
   const u = rideProgress(t);
   const pos = course.curve.getPointAt(u);
-  const ahead = Math.min(1, u + LOOK_AHEAD / course.length);
+  const ahead = Math.min(1, u + (course.lookAhead ?? LOOK_AHEAD) / course.length);
   const look = course.curve.getPointAt(ahead);
-  look.y -= LOOK_DROP;
+  look.y -= course.lookDrop ?? LOOK_DROP;
   const settle = THREE.MathUtils.smoothstep(t, 0.9, 1);
   look.lerp(course.endLook, settle);
   if (t >= 1) pos.copy(course.curve.getPointAt(1));

@@ -146,6 +146,9 @@ export function buildBigRides(root, mats, { baseY = 0, motion } = {}) {
     }
     const wheelTurn = motion?.addWheel(spinWheel, 0, 1);
     if (wheelTurn) for (const car of cars) motion.addCounterSpin(car, wheelTurn);
+    // a click on the wheel sets it spinning fast for a few seconds
+    spinWheel.userData.click = "wheel";
+    spinWheel.userData.kick = wheelTurn;
 
     // the base: a blacklight board and the name in paint, facing the bowl
     const bm = new THREE.Matrix4().makeRotationY(toBowl(site.x, site.z)).setPosition(site.x, 0, site.z);
@@ -175,6 +178,7 @@ export function buildBigRides(root, mats, { baseY = 0, motion } = {}) {
     // the ride gets its own group, so a click on the slide can start the ride
     const ride = new THREE.Group();
     ride.name = "helter-skelter";
+    ride.userData.click = "helter";
     grp.add(ride);
     let hstore = new Map();
     const put = (mat, geo) => {
@@ -350,6 +354,16 @@ export function buildBigRides(root, mats, { baseY = 0, motion } = {}) {
 
   function wallOfDeath(site) {
     const m = new THREE.Matrix4().makeRotationY(site.yaw).setPosition(site.x, 0, site.z);
+    // the drum is its own group, so a click on it starts the stunt bikes
+    const wallGrp = new THREE.Group();
+    wallGrp.name = "wall-of-death";
+    wallGrp.userData.click = "wall";
+    grp.add(wallGrp);
+    let wstore = new Map();
+    const put = (mat, geo) => {
+      if (!wstore.has(mat)) wstore.set(mat, []);
+      wstore.get(mat).push(geo);
+    };
     const add = (mat, geo) => put(mat, geo.applyMatrix4(m));
     const r = 5.2;
     const h = 7.4;
@@ -435,6 +449,48 @@ export function buildBigRides(root, mats, { baseY = 0, motion } = {}) {
       add(mats.tire, w2.applyMatrix4(mm));
       add(mats.uvPink, box(1.2, 0.1, 0.06, 0, 0.72, 0.26).applyMatrix4(mm));
     }
+    for (const [mat, geoms] of wstore) addMerged(wallGrp, geoms, mat, `wall ${mat.name || "part"}`);
+    wstore = new Map();
+
+    // two stunt riders circling the top rim of the drum, where they show from
+    // outside: slow on the loop, fast when the drum is clicked
+    const holder = new THREE.Group();
+    holder.position.set(site.x, 0, site.z);
+    holder.rotation.y = site.yaw;
+    wallGrp.add(holder);
+    const orbit = new THREE.Group();
+    orbit.name = "wall-bikes";
+    holder.add(orbit);
+    let bstore = new Map();
+    const bput = (mat, geo) => {
+      if (!bstore.has(mat)) bstore.set(mat, []);
+      bstore.get(mat).push(geo);
+    };
+    for (const a0 of [0, Math.PI]) {
+      const bike = new THREE.Group();
+      bike.position.set(Math.cos(a0) * (r - 0.5), h + 0.35, Math.sin(a0) * (r - 0.5));
+      bike.rotation.y = Math.PI / 2 - a0;
+      orbit.add(bike);
+      const tilt = new THREE.Group();
+      tilt.rotation.x = -0.5;
+      bike.add(tilt);
+      bput(mats.armourPlate, box(1.7, 0.32, 0.42, 0, 0.5, 0));
+      bput(mats.uvPink, box(1.25, 0.1, 0.08, 0, 0.66, 0.24));
+      bput(mats.uvCyan, box(1.55, 0.1, 0.08, 0, 0.32, -0.22));
+      for (const wx of [-0.66, 0.66]) {
+        const wgeo = new THREE.CylinderGeometry(0.42, 0.42, 0.16, 12);
+        wgeo.rotateX(Math.PI / 2);
+        wgeo.translate(wx, 0.42, 0);
+        bput(mats.tire, wgeo);
+      }
+      bput(mats.klownSuit, box(0.34, 0.72, 0.4, -0.1, 0.62, 0));
+      bput(mats.uvBone, box(0.25, 0.27, 0.25, 0.06, 1.12, 0));
+      bput(mats.uvLime, box(0.34, 0.1, 0.36, 0.02, 1.28, 0));
+    }
+    for (const [mat, geoms] of bstore) addMerged(orbit, geoms, mat, `wall bike ${mat.name || "part"}`);
+    bstore.clear();
+    const bikeTurn = motion?.addSpin(orbit, { turns: 1 });
+    wallGrp.userData.kick = bikeTurn;
   }
 
   /* ---------------------------------------------------------- the shuts */

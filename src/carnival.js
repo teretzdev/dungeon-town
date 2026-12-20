@@ -45,6 +45,16 @@ export function buildCarnival(root, mats, { baseY = 0, motion } = {}) {
   /* ------------------------------------------------------------ big tents */
 
   function bigTent(t) {
+    // each big tent gets its own group, so a click on it can switch its lamp on
+    const tentGrp = new THREE.Group();
+    tentGrp.name = `tent-${t.id}`;
+    tentGrp.userData.click = "tent";
+    grp.add(tentGrp);
+    let tstore = new Map();
+    const put = (mat, geo) => {
+      if (!tstore.has(mat)) tstore.set(mat, []);
+      tstore.get(mat).push(geo);
+    };
     // the roof: neon stripes, every other slice dimmed
     const slices = 18;
     for (let i = 0; i < slices; i++) {
@@ -119,7 +129,7 @@ export function buildCarnival(root, mats, { baseY = 0, motion } = {}) {
     flag.position.set(t.x, fy, t.z);
     flag.rotation.y = -(face + 1.6);
     flag.name = `carnival-flag-${CARNIVAL.tents.indexOf(t)}`;
-    grp.add(flag);
+    tentGrp.add(flag);
     addMerged(flag, [box(2.2, 1.5, 0.05, 1.2, 0, 0)], mats.rag, "tent flag");
     addMerged(flag, [box(0.9, 0.5, 0.06, 2.5, 0.2, 0.03)], mats.uvLime, "tent flag tip");
     motion?.addFlap(flag, { phase: t.x * 0.4 + t.z * 0.3, amp: 0.4, lift: 0.12 });
@@ -127,10 +137,20 @@ export function buildCarnival(root, mats, { baseY = 0, motion } = {}) {
     floor.rotateX(-Math.PI / 2);
     floor.translate(t.x, 0.045, t.z);
     put(mats.sawdust, floor);
+
+    for (const [mat, geoms] of tstore) addMerged(tentGrp, geoms, mat, `tent ${mat.name || "part"}`);
+    tstore = new Map();
+
+    // a warm lamp inside, dark until the tent is clicked
+    const lamp = new THREE.PointLight(0xffc37a, 0, t.r * 3.6, 2);
+    lamp.position.set(t.x + Math.cos(face) * (t.r * 0.45), 3.2, t.z + Math.sin(face) * (t.r * 0.45));
+    lamp.userData.power = 30 + t.r * 2;
+    lamp.name = `tent-lamp-${t.id}`;
+    tentGrp.add(lamp);
+    tentGrp.userData.lamp = lamp;
   }
 
   for (const t of CARNIVAL.tents) bigTent(t);
-  flush("tent");
 
   /* --------------------------------------------------------- the fake fronts */
 

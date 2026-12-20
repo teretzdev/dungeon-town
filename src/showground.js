@@ -146,6 +146,16 @@ export function buildShowground(root, mats, { baseY = 0 } = {}) {
   // a bent tube of mirror panels between Bookmaker's Row and the big top: the
   // way into the showground, and the only straight line the funhouse allows
   {
+    // the tunnel gets its own group, so a click on it can start the tunnel ride
+    const tunnelGrp = new THREE.Group();
+    tunnelGrp.name = "mirror-tunnel";
+    tunnelGrp.userData.click = "tunnel";
+    grp.add(tunnelGrp);
+    let mstore = new Map();
+    const put = (mat, geo) => {
+      if (!mstore.has(mat)) mstore.set(mat, []);
+      mstore.get(mat).push(geo);
+    };
     const from = { x: 23, z: 13.5 };
     const to = { x: 27.4, z: 19.6 };
     const bays = 4;
@@ -205,8 +215,9 @@ export function buildShowground(root, mats, { baseY = 0 } = {}) {
       put(mats.blacklight, box(0.12, 1.1, 4.0, end.x, 3.6, end.z, yawOf(end, to)));
       put(mats.neonPink, box(0.1, 0.1, 4.2, end.x, 4.2, end.z, yawOf(end, to)));
     }
+    for (const [mat, geoms] of mstore) addMerged(tunnelGrp, geoms, mat, `tunnel ${mat.name || "part"}`);
+    mstore = new Map();
   }
-  flush("tunnel");
 
   /* ------------------------------------------------------ the high bridge */
 

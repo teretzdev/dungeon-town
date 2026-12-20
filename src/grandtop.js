@@ -91,7 +91,7 @@ export function buildGrandTop(root, mats, { baseY = 0, motion } = {}) {
     }
   }
   roofBin.flush("grand top roof cloth");
-  motion?.addSpin(roof, { turns: 1 });
+  const roofTurn = motion?.addSpin(roof, { turns: 1 });
 
   // the name, over the north gate side of the rim, fixed to the masts
   const signBin = bin(grp);
@@ -215,9 +215,9 @@ export function buildGrandTop(root, mats, { baseY = 0, motion } = {}) {
   outerBin.flush("grand top outer ring");
   innerBin.flush("grand top inner ring");
   smallBin.flush("grand top small ring");
-  motion?.addSpin(outerRing, { turns: 1 });
-  motion?.addSpin(innerRing, { turns: -1 });
-  motion?.addSpin(smallRing, { turns: 1, phase: 1.2 });
+  const outerTurn = motion?.addSpin(outerRing, { turns: 1 });
+  const innerTurn = motion?.addSpin(innerRing, { turns: -1 });
+  const smallTurn = motion?.addSpin(smallRing, { turns: 1, phase: 1.2 });
 
   // the mirrored orb on its cable in the middle of the bowl, with three tilted
   // neon hoops on their own axles, turning slowly round it like a gyroscope
@@ -230,6 +230,7 @@ export function buildGrandTop(root, mats, { baseY = 0, motion } = {}) {
     hangBin.put(mats.steel, box(0.5, 0.5, 0.5, 0, G.orbY + 2.5, 0));
   }
   hangBin.flush("grand top hangings");
+  const hoopTurns = [];
   for (const [i, [rad, tilt, mat, tube, turns, phase]] of [
     [3.2, 0.4, mats.uvPink, 0.15, 1, 0],
     [3.7, -0.7, mats.uvCyan, 0.13, -1, 2.1],
@@ -245,8 +246,13 @@ export function buildGrandTop(root, mats, { baseY = 0, motion } = {}) {
     hoop.rotateY(tilt * 1.6);
     hoopBin.put(mat, hoop);
     hoopBin.flush(`grand top hoop ${i}`);
-    motion?.addSpin(hoopGrp, { turns, phase });
+    const hoopTurn = motion?.addSpin(hoopGrp, { turns, phase });
+    if (hoopTurn) hoopTurns.push(hoopTurn);
   }
+
+  // a click on the big top sets the roof, rings and hoops turning fast
+  grp.userData.click = "grandtop";
+  grp.userData.kicks = [roofTurn, outerTurn, innerTurn, smallTurn, ...hoopTurns].filter(Boolean);
 
   return { group: grp, r: G.r, peak: G.peak };
 }

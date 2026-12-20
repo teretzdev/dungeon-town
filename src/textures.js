@@ -1948,13 +1948,18 @@ export function skyTexture() {
   return tex;
 }
 
-/** Dusk sky for the night switch: indigo high up, violet and a rose band at the horizon. */
+/**
+ * Dusk sky for the night switch: indigo high up, violet and a rose band at the
+ * horizon, stars above and a pale moon with a soft halo.
+ */
 export function duskSkyTexture() {
+  const W = 1024;
+  const H = 512;
   const canvas = document.createElement("canvas");
-  canvas.width = 16;
-  canvas.height = 512;
+  canvas.width = W;
+  canvas.height = H;
   const g = canvas.getContext("2d");
-  const grd = g.createLinearGradient(0, 0, 0, 512);
+  const grd = g.createLinearGradient(0, 0, 0, H);
   grd.addColorStop(0, "#070417");
   grd.addColorStop(0.34, "#160b39");
   grd.addColorStop(0.48, "#34165f");
@@ -1964,7 +1969,55 @@ export function duskSkyTexture() {
   grd.addColorStop(0.78, "#170e2c");
   grd.addColorStop(1, "#0f0a1d");
   g.fillStyle = grd;
-  g.fillRect(0, 0, 16, 512);
+  g.fillRect(0, 0, W, H);
+
+  // stars over the whole sky, thinning out towards the horizon
+  const rnd = seeded(20261220);
+  for (let i = 0; i < 520; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H * 0.52;
+    const r = 0.45 + rnd() * rnd() * 1.7;
+    const fade = 1 - y / (H * 0.56);
+    const a = Math.min(1, (0.25 + rnd() * 0.75) * fade + 0.1);
+    const t = rnd();
+    g.fillStyle =
+      t < 0.75
+        ? `rgba(255,244,232,${a})`
+        : t < 0.9
+          ? `rgba(170,220,255,${a})`
+          : `rgba(255,170,240,${a})`;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // a pale pink moon with a halo, high over the yard
+  const mx = W * 0.57;
+  const my = H * 0.26;
+  const halo = g.createRadialGradient(mx, my, 8, mx, my, 96);
+  halo.addColorStop(0, "rgba(255,228,246,0.6)");
+  halo.addColorStop(0.3, "rgba(222,150,255,0.26)");
+  halo.addColorStop(1, "rgba(150,80,255,0)");
+  g.fillStyle = halo;
+  g.beginPath();
+  g.arc(mx, my, 96, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#fdf0e4";
+  g.beginPath();
+  g.arc(mx, my, 27, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(205,170,200,0.5)";
+  for (const [dx, dy, cr] of [
+    [-9, -5, 5],
+    [7, 7, 3.8],
+    [10, -9, 2.8],
+    [-5, 11, 2.5],
+  ]) {
+    g.beginPath();
+    g.arc(mx + dx, my + dy, cr, 0, Math.PI * 2);
+    g.fill();
+  }
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
