@@ -145,10 +145,12 @@ controls.maxPolarAngle = Math.PI * 0.62;
 // eye-level framing of the settlement: from the sand, and from the midway
 const lowRing = new THREE.Vector3(BOWL.x - 0.8, WALL_BASE - 0.85, BOWL.z + 7.4);
 const lowRingAim = new THREE.Vector3(BOWL.x + 0.5, WALL_BASE + 2.1, BOWL.z - 10);
-// stood on the walkway between two bent frames, looking along the crooked run
-const midAngle = Math.PI * 0.3;
-const midAt = ringPoint(midAngle, BOWL.rMid + 0.9);
-const midNext = ringPoint(midAngle + 0.8, BOWL.rMid + 0.1);
+// stood on the walkway between two bent frames, looking along the crooked run;
+// set just past the fair frame so the blacklight clown at 1.0 rad does not
+// stand right in front of the lens
+const midAngle = 0.72;
+const midAt = ringPoint(midAngle, BOWL.rMid + 0.7);
+const midNext = ringPoint(midAngle + 0.95, BOWL.rMid);
 
 const VIEWS = {
   "3d": {
@@ -162,8 +164,8 @@ const VIEWS = {
     target: lowRingAim,
   },
   midway: {
-    pos: new THREE.Vector3(midAt.x, WALL_BASE + 1.62, midAt.z),
-    target: new THREE.Vector3(midNext.x, WALL_BASE + 1.5, midNext.z),
+    pos: new THREE.Vector3(midAt.x, WALL_BASE + 1.45, midAt.z),
+    target: new THREE.Vector3(midNext.x, WALL_BASE + 1.15, midNext.z),
   },
   show: {
     // over the south-east yard: the big top, the sideshow, the mirror tunnel
