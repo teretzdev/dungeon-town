@@ -13,6 +13,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { NEW_LEVEL, sceneById, roomSign, crossingFor } from "./newLevel.js";
+import { makeMaterials } from "./materials.js";
+import { buildGrandTop } from "./grandtop.js";
+import { buildCrookedHouse } from "./funhouse.js";
+import { buildShowTent } from "./showground.js";
+import { buildTeacupShop, klownHead } from "./expansion.js";
 
 /** Metres per map pixel. */
 export const SCALE = 0.11;
@@ -313,6 +318,11 @@ export function buildNewLevelGroup() {
 
   /* ---------------------------------------------------------- the rooms */
 
+  // the park's own materials and textures, so the park models reused on the
+  // islands (Grand Top, Crooked House, teacup shop, big top) look as they do
+  // in the built park
+  const parkMats = makeMaterials();
+
   const roomGroups = new Map();
   const crossingDots = new Map();
 
@@ -371,7 +381,7 @@ export function buildNewLevelGroup() {
     const out = outward(room);
     const faceRy = Math.atan2(out.x, out.z);
     const before = g.children.length;
-    addLandmarks(g, room, doors, { platformMat, roofMat, woodMat });
+    addLandmarks(g, room, doors, { platformMat, roofMat, woodMat }, parkMats);
     if (Math.abs(faceRy) > 0.01) {
       const m = new THREE.Matrix4()
         .makeTranslation(room.wx, 0, room.wz)
@@ -637,7 +647,7 @@ function addDoor(g, room, door, colour, mats) {
  * Big Top with the key, the Keep exit chute and the Klown Keep with the lime
  * warden head. Small side stalls only fill the edges.
  */
-function addLandmarks(g, room, doors, mats) {
+function addLandmarks(g, room, doors, mats, parkMats) {
   const neonMat = new THREE.MeshBasicMaterial({ color: SCENE_COLOUR[room.scene] });
   const iron = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.5, metalness: 0.5 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1b1922, roughness: 0.65, metalness: 0.25 });
@@ -694,6 +704,15 @@ function addLandmarks(g, room, doors, mats) {
     const f = add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.05), new THREE.MeshBasicMaterial({ color: colour })), x + 0.48, y - 0.3, z);
     f.userData.roomId = room.id;
     return f;
+  };
+  /** Put a model from a park builder on this island. */
+  const parkModel = (obj, x, z, yaw = 0, scale = 1) => {
+    obj.position.set(x, 0, z);
+    obj.rotation.y = yaw;
+    obj.scale.setScalar(scale);
+    tag(obj);
+    g.add(obj);
+    return obj;
   };
   const stripes = (r, h, y, x, z, slices, matA, matB) => {
     for (let i = 0; i < slices; i++) {
@@ -770,16 +789,11 @@ function addLandmarks(g, room, doors, mats) {
         glow.rotation.x = Math.PI / 2;
         glow.scale.z = 0.86;
       }
-      // eight masts, the striped Grand Top roof and the mirrored orb
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        cyl(0.12, 0.14, 9.4, iron, bx + Math.cos(a) * 6.0, 4.7, bz + Math.sin(a) * 6.0, 6);
-      }
-      stripes(6.4, 5.2, 9.4, bx, bz, 8, pink, orange);
-      ring(6.42, 0.12, neonMat, bx, 9.45, bz);
-      cyl(0.05, 0.05, 3.2, iron, bx, 10.6, bz, 5);
-      ball(0.95, new THREE.MeshStandardMaterial({ color: 0xcfe6ff, emissive: 0x224466, metalness: 0.8, roughness: 0.2 }), bx, 9.2, bz);
-      ring(1.25, 0.06, neonMat, bx, 9.2, bz);
+      // the park's Grand Top: vortex roof, eight masts, ribbon rings and the
+      // mirrored orb, scaled to stand over the island bowl
+      const topHolder = new THREE.Group();
+      buildGrandTop(topHolder, parkMats, { baseY: 0, x: 0, z: 0 });
+      parkModel(topHolder.children[0], bx, bz, 0, 0.34);
       // the crowd slogan on the sand
       sign("HURT IS FUNNY FROM FAR AWAY", "the scrapring fighting bowl", "#ff8a3d", 6.2, bx, 1.4, bz + 5.1);
       post(bx - 2.6, bz + 5.1, 1.4, 0.08);
@@ -789,96 +803,20 @@ function addLandmarks(g, room, doors, mats) {
 
     /* ------------------------------------------------ 4 crooked house */
     case 4: {
-      const hx = WX - 0.6;
-      const hz = WZ - 1.2;
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4b3a63, roughness: 0.75 });
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0x1d1826, roughness: 0.7 });
-      const base = boxM(4.6, 3.6, 4.2, bodyMat, hx, 1.8, hz);
-      const mid = boxM(3.9, 3.2, 3.6, trimMat, hx + 0.2, 5.1, hz);
-      mid.rotation.z = 0.13;
-      mid.rotation.y = 0.22;
-      const top = boxM(3.0, 2.9, 3.0, bodyMat, hx - 0.25, 8.0, hz + 0.1);
-      top.rotation.z = -0.17;
-      top.rotation.y = -0.2;
-      const roof = boxM(3.9, 0.3, 3.6, mats.roofMat, hx - 0.35, 9.55, hz + 0.1);
-      roof.rotation.z = 0.16;
-      // wonky tower with a pink flag
-      const tower = boxM(2.0, 6.6, 2.0, trimMat, WX - 4.6, 3.3, WZ - 3.0);
-      tower.rotation.z = 0.14;
-      cone(1.75, 2.5, pink, WX - 3.9, 7.75, WZ - 3.0, 4);
-      flag(WX - 3.05, 10.2, WZ - 3.0, pink, 0xff2fb4);
-      // the clown face and door on the front
-      boxM(1.5, 2.4, 0.18, black, hx, 1.2, hz + 2.12);
-      const face = ball(1.25, cream, hx, 3.5, hz + 2.16, 1.05, 1, 0.3);
-      face.userData.roomId = room.id;
-      for (const sd of [-1, 1]) {
-        ball(0.22, black, hx + sd * 0.45, 3.72, hz + 2.5);
-        ball(0.09, new THREE.MeshBasicMaterial({ color: 0x22e6ff }), hx + sd * 0.45, 3.72, hz + 2.6);
-      }
-      ball(0.24, new THREE.MeshBasicMaterial({ color: 0xff2fb4 }), hx, 3.35, hz + 2.62);
-      const grin = add(new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.09, 6, 16, Math.PI), pink), hx, 3.25, hz + 2.5);
-      grin.rotation.z = Math.PI;
-      // long slide off the upper floor
-      const slideCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(hx + 2.2, 5.2, hz - 0.4),
-        new THREE.Vector3(hx + 4.6, 4.4, hz + 1.2),
-        new THREE.Vector3(hx + 5.5, 2.0, hz + 3.4),
-        new THREE.Vector3(hx + 4.4, 0.6, hz + 5.0),
-      ]);
-      const slide = add(new THREE.Mesh(new THREE.TubeGeometry(slideCurve, 30, 0.68, 10, false), cyan), 0, 0, 0);
-      slide.name = "crooked slide";
-      tag(slide);
-      sign("THE CROOKED HOUSE", "funhouse · crawlspace to the big top", "#22e6ff", 5.6, WX - 0.4, 11.0, WZ + 2.0);
-      post(WX - 3.0, WZ + 2.0, 10.2, 0.1);
-      post(WX + 2.2, WZ + 2.0, 10.2, 0.1);
+      // the park's Crooked House, turned so its door and clown face look out
+      parkModel(buildCrookedHouse(parkMats), WX, WZ - 0.8, -Math.PI / 2, 0.6);
+      sign("THE CROOKED HOUSE", "funhouse · crawlspace to the big top", "#22e6ff", 5.0, WX, 7.4, WZ + 4.2);
+      post(WX - 2.8, WZ + 4.2, 7.0, 0.1);
+      post(WX + 2.8, WZ + 4.2, 7.0, 0.1);
       break;
     }
 
     /* ----------------------------------------- 5 tilted teacup exchange */
     case 5: {
-      const TX = WX - 0.6;
-      const TZ = WZ + 0.2;
-      // chipped saucer
-      cyl(4.1, 3.8, 0.34, cream, TX, 0.17, TZ, 28);
-      ring(4.0, 0.1, gold, TX, 0.36, TZ);
-      // the big cracked cup lying on its side, mouth toward the front-right
-      const cup = new THREE.Group();
-      cup.position.set(TX, 2.7, TZ - 1.0);
-      // tipped toward the front (outward) so the body, the dark inside, the
-      // gilt rim, the handle and the crack all read from the room camera
-      cup.rotation.set(0.62, 0, 0.2);
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 1.6, 5.2, 26, 1, true), cream);
-      cup.add(body);
-      const bottom = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.12, 20), cream);
-      bottom.position.y = -2.55;
-      cup.add(bottom);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(2.5, 0.18, 8, 30), gold);
-      rim.rotation.x = Math.PI / 2;
-      rim.position.y = 2.58;
-      cup.add(rim);
-      const inside = new THREE.Mesh(new THREE.CylinderGeometry(2.36, 2.36, 0.08, 24), new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: 0.9 }));
-      inside.position.y = 2.0;
-      cup.add(inside);
-      const handle = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.28, 8, 18, Math.PI), cream);
-      handle.position.set(2.0, -0.2, 0);
-      handle.rotation.z = -Math.PI / 2;
-      cup.add(handle);
-      const crack = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.8, 0.14), dark);
-      crack.position.set(0.9, 0.2, 2.2);
-      crack.rotation.z = -0.25;
-      cup.add(crack);
-      // a teaspoon door bar across the mouth
-      const spoon = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2, 6), gold);
-      spoon.position.set(0, 2.7, 0.6);
-      spoon.rotation.z = 1.2;
-      cup.add(spoon);
-      tag(cup);
-      g.add(cup);
-      // the shop sign on posts beside the cup
-      sign("TILTED TEACUP EXCHANGE", "MAGS 'TEETH' VOLGRIN · SCENE 3", "#ff2fb4", 5.4, TX - 4.6, 6.4, WZ + 2.8);
-      post(TX - 6.7, WZ + 2.8, 5.8, 0.12);
-      post(TX - 2.5, WZ + 2.8, 5.8, 0.12);
-      ball(0.45, pink, TX - 4.6, 5.7, WZ + 2.8, 1, 1, 0.8);
+      // the park's Tilted Teacup Exchange: cracked porcelain cup on its chipped
+      // saucer, gilt rim, chain-ladder, tall counter, teaspoon door bar, shop
+      // sign and wind-up klown heads, at full park size with the mouth outward
+      parkModel(buildTeacupShop(parkMats, klownHead), WX, WZ - 0.4, 0, 1.15);
       break;
     }
 
@@ -957,19 +895,10 @@ function addLandmarks(g, room, doors, mats) {
     case 8: {
       const BX = WX - 1.2;
       const BZ = WZ - 2.0;
-      // striped big top
-      cyl(4.6, 4.75, 3.4, new THREE.MeshStandardMaterial({ color: 0xd8c9a8, roughness: 0.8, side: THREE.DoubleSide }), BX, 1.7, BZ, 24);
-      cyl(4.64, 4.64, 0.95, new THREE.MeshBasicMaterial({ color: 0x3a1144 }), BX, 0.85, BZ, 24);
-      ring(4.68, 0.08, neonMat, BX, 1.35, BZ);
-      stripes(5.1, 4.8, 3.4, BX, BZ, 12, pink, cream);
-      ring(5.12, 0.14, neonMat, BX, 3.45, BZ);
-      flag(BX, 10.4, BZ, neonMat, SCENE_COLOUR[room.scene]);
-      // door flaps
-      boxM(2.1, 2.5, 0.16, black, BX, 1.3, BZ + 4.72);
-      const flapL = boxM(1.05, 2.5, 0.12, new THREE.MeshBasicMaterial({ color: 0xffe066 }), BX - 1.05, 1.3, BZ + 4.86);
-      flapL.rotation.y = 0.35;
-      const flapR = boxM(1.05, 2.5, 0.12, new THREE.MeshBasicMaterial({ color: 0xffe066 }), BX + 1.05, 1.3, BZ + 4.86);
-      flapR.rotation.y = -0.35;
+      // the park's Showground big top: striped roof, blacklight murals, scrap
+      // patches, masts and guy ropes, its porch and sign looking outward
+      const tentGrp = buildShowTent(parkMats, { x: 0, z: 0, r: 7, eave: 4.2, peak: 11, seed: 11, face: Math.PI / 2 });
+      parkModel(tentGrp, BX, BZ, 0, 0.9);
       // the oversized big-top key on a crate under a spotlight
       const KX = WX + 3.9;
       const KZ = WZ + 2.6;
