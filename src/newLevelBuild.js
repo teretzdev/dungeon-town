@@ -25,6 +25,8 @@ export const SCALE = 0.11;
 const OX = 610;
 const OY = 960;
 const PIT_Y = -2.6;
+/** Room camera place relative to the room centre: metres out along the outward line, height, side offset, and aim height. */
+const FOCUS = { aim: 4.2, side: 2.5, maxOut: 26 };
 
 const SCENE_COLOUR = { 1: 0xffd24a, 2: 0xff8a3d, 3: 0x22e6ff, 4: 0xff2fb4, 5: 0xa6ff3d };
 const SCENE_CSS = { 1: "#ffd24a", 2: "#ff8a3d", 3: "#22e6ff", 4: "#ff2fb4", 5: "#a6ff3d" };
@@ -85,6 +87,50 @@ export function layoutCrossings(rooms = layoutRooms()) {
     const end = { x: b.wx - ux * rb, z: b.wz - uz * rb, y: 0 };
     return { ...c, ux, uz, start, end, gap: Math.hypot(end.x - start.x, end.z - start.z), a, b };
   });
+}
+
+/**
+ * The outward line and room camera place for every room. The line starts at the
+ * room's outward direction (away from the centre of the cluster) and turns, up
+ * to 90 degrees either way, to the side with the most clear pit beside the
+ * island, so the room camera never lands on a neighbour island. `dist` and `up`
+ * are how far the camera stands out and how high it is.
+ */
+export function roomViews(rooms = layoutRooms()) {
+  const cx = rooms.reduce((s, r) => s + r.wx, 0) / rooms.length;
+  const cz = rooms.reduce((s, r) => s + r.wz, 0) / rooms.length;
+  const views = new Map();
+  for (const r of rooms) {
+    const base = Math.atan2(r.wx - cx, r.wz - cz);
+    let best = null;
+    for (let deg = -90; deg <= 90; deg += 15) {
+      const a = base + (deg * Math.PI) / 180;
+      const ux = Math.sin(a);
+      const uz = Math.cos(a);
+      let clear = 60;
+      for (let t = Math.max(r.hx, r.hz); t <= 60; t += 0.5) {
+        const px = r.wx + ux * t;
+        const pz = r.wz + uz * t;
+        let hit = false;
+        for (const o of rooms) {
+          if (o === r) continue;
+          if (o.shape === "circle") {
+            if (Math.hypot(px - o.wx, pz - o.wz) < o.hx + 2.5) hit = true;
+          } else if (Math.abs(px - o.wx) < o.hx + 2.5 && Math.abs(pz - o.wz) < o.hz + 2.5) hit = true;
+          if (hit) break;
+        }
+        if (hit) {
+          clear = t;
+          break;
+        }
+      }
+      const score = clear - 0.22 * Math.abs(deg);
+      if (!best || score > best.score) best = { score, ux, uz, clear };
+    }
+    const dist = Math.min(FOCUS.maxOut, Math.max(11, best.clear - 4));
+    views.set(r.id, { x: best.ux, z: best.uz, dist, up: 2.4 + dist * 0.56, side: FOCUS.side });
+  }
+  return views;
 }
 
 /**
@@ -225,14 +271,26 @@ function signTexture(text, sub, colour) {
   ctx.strokeStyle = colour;
   ctx.lineWidth = 10;
   ctx.strokeRect(8, 8, 496, 144);
-  ctx.fillStyle = colour;
-  ctx.font = "bold 62px Georgia, serif";
+  // long lines shrink to fit the board, so no words are cut off at the edge
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  ctx.fillStyle = colour;
+  let size = 62;
+  ctx.font = `bold ${size}px Georgia, serif`;
+  while (ctx.measureText(text).width > 464 && size > 22) {
+    size -= 2;
+    ctx.font = `bold ${size}px Georgia, serif`;
+  }
   ctx.fillText(text, 256, 62);
+  const line = sub.slice(0, 40);
+  let subSize = 26;
   ctx.fillStyle = "#ece6da";
-  ctx.font = "26px Georgia, serif";
-  ctx.fillText(sub.slice(0, 30), 256, 118);
+  ctx.font = `${subSize}px Georgia, serif`;
+  while (ctx.measureText(line).width > 470 && subSize > 14) {
+    subSize -= 1;
+    ctx.font = `${subSize}px Georgia, serif`;
+  }
+  ctx.fillText(line, 256, 118);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -245,16 +303,10 @@ export function buildNewLevelGroup() {
   const rooms = layoutRooms();
   const byId = new Map(rooms.map((r) => [r.id, r]));
   const crossings = layoutCrossings(rooms);
-  // centre of the room cluster: every island faces its landmark and board away
-  // from this point, so the room camera can stand outside the cluster
-  const cxAvg = rooms.reduce((s, r) => s + r.wx, 0) / rooms.length;
-  const czAvg = rooms.reduce((s, r) => s + r.wz, 0) / rooms.length;
-  const outward = (room) => {
-    const dx = room.wx - cxAvg;
-    const dz = room.wz - czAvg;
-    const len = Math.hypot(dx, dz) || 1;
-    return { x: dx / len, z: dz / len };
-  };
+  // outward line for every island: the landmarks, boards and doors face along
+  // it, and the room camera stands on it, so they share one open direction
+  const views = roomViews(rooms);
+  const outward = (room) => views.get(room.id);
 
   const platformMat = new THREE.MeshStandardMaterial({ map: gritTexture(31, 3), color: 0x6f6988, roughness: 0.94, metalness: 0.05 });
   const fenceMat = new THREE.MeshStandardMaterial({ color: 0x424854, roughness: 0.55, metalness: 0.45 });
@@ -267,7 +319,8 @@ export function buildNewLevelGroup() {
 
   /* ------------------------------------------------------------- the pit */
 
-  const pit = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), pitMat);
+  // the pit floor runs past the fog, so its far edge never shows a strip of sky
+  const pit = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), pitMat);
   pit.rotation.x = -Math.PI / 2;
   pit.position.y = PIT_Y;
   pit.name = "pit floor";
@@ -392,24 +445,23 @@ export function buildNewLevelGroup() {
       for (let i = before; i < g.children.length; i++) g.children[i].applyMatrix4(m);
     }
 
-    // a big readable board in 3D: scene name and objective, on the outward edge
-    // of the island, made of two back-to-back faces so it reads from any side
+    // a scene board on two posts at the outward edge of the island: scene name
+    // and objective, made of two back-to-back faces so it reads from any side.
+    // It floats just above the landmark roofs, so it never sits in front of the
+    // landmark, and it is small enough not to tower over the island.
     const sign = roomSign(room.id);
-    // high enough to clear the landmark roofs, low enough to stay in frame
-    // when a room is selected
-    const boardY = room.id === 10 ? 14.4 : 13.5;
+    const boardW = 6.8;
+    const boardH = boardW / 2;
+    const boardY = 13.6;
     const edgeR =
       room.shape === "circle"
-        ? room.hx - 1.4
-        : Math.min(room.hx / Math.max(0.25, Math.abs(out.x)), room.hz / Math.max(0.25, Math.abs(out.z))) - 1.4;
-    // set the board to one side of the outward line, on the far side from the
-    // room camera, so it never hides the landmark behind it
-    const sideOff = 3.8;
-    const bx = room.wx + out.x * edgeR + out.z * sideOff;
-    const bz = room.wz + out.z * edgeR - out.x * sideOff;
+        ? room.hx - 0.6
+        : Math.min(room.hx / Math.max(0.25, Math.abs(out.x)), room.hz / Math.max(0.25, Math.abs(out.z))) - 0.6;
+    const bx = room.wx + out.x * edgeR;
+    const bz = room.wz + out.z * edgeR;
     const boardMat = new THREE.MeshBasicMaterial({ map: sceneBoardTexture(sign) });
     for (const flip of [0, Math.PI]) {
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), boardMat);
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), boardMat);
       const side = flip === 0 ? 0.07 : -0.07;
       board.position.set(bx + out.x * side, boardY, bz + out.z * side);
       board.rotation.y = faceRy + flip;
@@ -417,10 +469,14 @@ export function buildNewLevelGroup() {
       board.userData.roomId = room.id;
       g.add(board);
     }
+    const legH = boardY - boardH / 2;
     for (const sd of [-1, 1]) {
-      const legH = boardY - 2.6;
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, legH, 6), postMat);
-      leg.position.set(bx + out.z * sd * 4.0 - out.x * 0.3, legH / 2, bz - out.x * sd * 4.0 - out.z * 0.3);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, legH, 6), postMat);
+      leg.position.set(
+        bx + out.z * sd * (boardW / 2 - 0.5) - out.x * 0.25,
+        legH / 2,
+        bz - out.x * sd * (boardW / 2 - 0.5) - out.z * 0.25,
+      );
       leg.userData.roomId = room.id;
       g.add(leg);
     }
@@ -463,14 +519,14 @@ export function buildNewLevelGroup() {
 
     // a floating badge over the crossing: kind, name and room pair
     const mid = between(c, 0.5);
-    // tube, chute and plank badges float above the landmark roofs, so they read
-    // from the overview without hiding a building
-    const labelY = { plank: 7.6, spring: 12.6, slide: 12.6, chute: 11.8, coaster: 13.4 }[c.kind] || 7;
+    // each badge sits a little above its own crossing, clear of the landmark
+    // roofs and the scene boards
+    const labelY = { plank: 4.6, spring: 8.4, slide: 7.2, chute: 6.8, coaster: 9.4 }[c.kind] || 5;
     const label = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: crossingLabelTexture(c), transparent: true, depthWrite: false }),
     );
     label.position.set(mid.x, labelY, mid.z);
-    label.scale.set(7.2, 2.7, 1);
+    label.scale.set(4.8, 1.8, 1);
     label.name = `crossing-label ${c.id}`;
     g.add(label);
     crossingLabels.set(c.id, label);
@@ -638,16 +694,21 @@ function addDoor(g, room, door, colour, mats) {
   lintel.rotation.y = Math.atan2(door.dx, door.dz);
   g.add(lintel);
 
-  // room sign over the door, readable from outside
+  // room sign over the door: two faces back to back, so the words read the
+  // right way round from inside the island and from outside
   const tex = signTexture(`ROOM ${room.id}`, room.title, SCENE_CSS[room.scene]);
-  const board = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.4, 1.38),
-    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }),
-  );
-  board.position.set(door.x + door.dx * 0.25, 3.72, door.z + door.dz * 0.25);
-  board.rotation.y = Math.atan2(door.dx, door.dz);
-  board.name = `sign room ${room.id}`;
-  g.add(board);
+  const yaw = Math.atan2(door.dx, door.dz);
+  for (const flip of [0, Math.PI]) {
+    const board = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.4, 1.06),
+      new THREE.MeshBasicMaterial({ map: tex }),
+    );
+    const off = flip === 0 ? 0.25 : 0.19;
+    board.position.set(door.x + door.dx * off, 3.6, door.z + door.dz * off);
+    board.rotation.y = yaw + flip;
+    board.name = `sign room ${room.id}`;
+    g.add(board);
+  }
   const signPostA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), postMat);
   signPostA.position.set(door.x - px * 1.4, 2.95, door.z - pz * 1.4);
   g.add(signPostA);
@@ -766,9 +827,9 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       }
       boxM(10.4, 1.1, 1.9, iron, WX, 6.7, WZ - 2.2);
       boxM(10.8, 0.16, 2.0, neonMat, WX, 7.3, WZ - 2.2);
-      sign("WELCOME, WORTHLESS WANDERERS", "PLEASE REMAIN PANICKED", "#ffd24a", 10.6, WX, 9.0, WZ - 1.25);
-      post(WX - 5.1, WZ - 1.25, 8.2, 0.12);
-      post(WX + 5.1, WZ - 1.25, 8.2, 0.12);
+      sign("WELCOME, WORTHLESS WANDERERS", "PLEASE REMAIN PANICKED", "#ffd24a", 9.0, WX, 8.2, WZ - 1.25);
+      post(WX - 4.2, WZ - 1.25, 7.5, 0.12);
+      post(WX + 4.2, WZ - 1.25, 7.5, 0.12);
       // the turnstile turned weapon rack
       for (const sd of [-1, 1]) cyl(0.12, 0.12, 1.5, iron, WX + sd * 1.3, 0.75, WZ + 1.4, 6);
       for (const y of [0.5, 0.95, 1.4]) boxM(2.9, 0.09, 0.09, iron, WX, y, WZ + 1.4);
@@ -833,11 +894,9 @@ function addLandmarks(g, room, doors, mats, parkMats) {
 
     /* ------------------------------------------------ 4 crooked house */
     case 4: {
-      // the park's Crooked House, turned so its door and clown face look out
+      // the park's Crooked House, turned so its door and clown face look out;
+      // no extra sign in front, so the painted face stays clear
       parkModel(buildCrookedHouse(parkMats), WX, WZ - 0.8, -Math.PI / 2, 0.72);
-      sign("THE CROOKED HOUSE", "funhouse · crawlspace to the big top", "#22e6ff", 5.0, WX, 8.6, WZ + 5.3);
-      post(WX - 2.8, WZ + 5.3, 8.2, 0.1);
-      post(WX + 2.8, WZ + 5.3, 8.2, 0.1);
       break;
     }
 
@@ -846,7 +905,7 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       // the park's Tilted Teacup Exchange: cracked porcelain cup on its chipped
       // saucer, gilt rim, chain-ladder, tall counter, teaspoon door bar, shop
       // sign and wind-up klown heads, at full park size with the mouth outward
-      parkModel(buildTeacupShop(parkMats, klownHead), WX, WZ - 0.4, 0.95, 1.15);
+      parkModel(buildTeacupShop(parkMats, klownHead), WX, WZ - 0.4, 0, 1.15);
       break;
     }
 
@@ -1302,7 +1361,7 @@ function addCoaster(g, c, ctx) {
 /* --------------------------------------------------------------- the view */
 
 export const VIEW_POINTS = {
-  overview: { pos: [7, 82, 98], target: [0, 0, 2] },
+  overview: { pos: [8, 82, 116], target: [0, 2, 10] },
   gate: { pos: [-24, 9, 38], target: [-9, 2, 8] },
   bowl: { pos: [10, 24, 42], target: [-4, 1, 12] },
   keep: { pos: [-44, 21, 84], target: [-24, 2, 46] },
@@ -1317,7 +1376,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.35;
+  renderer.toneMappingExposure = 1.22;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.append(renderer.domElement);
 
@@ -1327,10 +1386,10 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   const dusk = duskSkyTexture();
   dusk.mapping = THREE.EquirectangularReflectionMapping;
   scene.background = dusk;
-  scene.fog = new THREE.Fog(0x241c3c, 130, 380);
+  scene.fog = new THREE.Fog(0x2a1748, 120, 360);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromEquirectangular(dusk).texture;
-  scene.environmentIntensity = 0.85;
+  scene.environmentIntensity = 0.7;
   const camera = new THREE.PerspectiveCamera(46, (container.clientWidth || 640) / (container.clientHeight || 520), 0.5, 700);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -1339,7 +1398,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   controls.maxDistance = 240;
   controls.maxPolarAngle = Math.PI * 0.62;
 
-  scene.add(new THREE.HemisphereLight(0x9db4ff, 0x2a2140, 1.25));
+  scene.add(new THREE.HemisphereLight(0x9db4ff, 0x2a2140, 1.0));
   const sun = new THREE.DirectionalLight(0xffe8cf, 2.4);
   sun.position.set(-46, 90, 40);
   sun.castShadow = true;
@@ -1370,6 +1429,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
 
   const roomList = layoutRooms();
   const byId = new Map(roomList.map((r) => [r.id, r]));
+  const viewMap = roomViews(roomList);
   const crossingsWorld = layoutCrossings(roomList);
   const crossingById = new Map(crossingsWorld.map((c) => [c.id, c]));
   const goalPos = new THREE.Vector3();
@@ -1390,20 +1450,14 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
     if (name === "overview") clearHighlight();
   }
 
-  const cxAvg = roomList.reduce((s, r) => s + r.wx, 0) / roomList.length;
-  const czAvg = roomList.reduce((s, r) => s + r.wz, 0) / roomList.length;
   function focusRoom(id) {
     const r = byId.get(id);
-    if (!r) return;
-    // stand outside the cluster on the island's outward side, so nothing sits
-    // between the camera, the landmark and its outward-facing scene board
-    let dx = r.wx - cxAvg;
-    let dz = r.wz - czAvg;
-    const len = Math.hypot(dx, dz) || 1;
-    dx /= len;
-    dz /= len;
-    goalTarget.set(r.wx - dx * 0.5, 4.6, r.wz - dz * 0.5);
-    goalPos.set(r.wx + dx * 29 - dz * 4, 20, r.wz + dz * 29 + dx * 4);
+    const v = viewMap.get(id);
+    if (!r || !v) return;
+    // stand on the island's open outward line, so the camera looks over clear
+    // pit at the landmark and its outward-facing scene board
+    goalTarget.set(r.wx - v.x * 0.4, FOCUS.aim, r.wz - v.z * 0.4);
+    goalPos.set(r.wx + v.x * v.dist - v.z * v.side, v.up, r.wz + v.z * v.dist + v.x * v.side);
   }
 
   /** Show the guide dots of every crossing that touches this room. */
@@ -1415,17 +1469,26 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
       // badges of the selected room's crossings stay readable but see-through,
       // so they do not hide the landmark; the other badges nearly fade out
       const label = crossingLabels.get(c.id);
-      if (label) label.material.opacity = touches ? 0.55 : 0.15;
+      if (label) {
+        label.material.opacity = touches ? 0.9 : 0.1;
+        // a room view keeps its own crossing badges small, so they do not
+        // cover the landmark; the overview shows them at full size
+        const s = touches ? 0.55 : 1;
+        label.scale.set(4.8 * s, 1.8 * s, 1);
+      }
     }
   }
 
-  /** Back to the overview: every crossing badge are solid again. */
+  /** Back to the overview: every crossing badge is solid and full size again. */
   function clearHighlight() {
     for (const c of crossingsWorld) {
       const dots = crossingDots.get(c.id);
       if (dots) dots.visible = false;
       const label = crossingLabels.get(c.id);
-      if (label) label.material.opacity = 1;
+      if (label) {
+        label.material.opacity = 1;
+        label.scale.set(4.8, 1.8, 1);
+      }
     }
   }
 
