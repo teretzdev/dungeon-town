@@ -367,16 +367,54 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   }
   flush(arch, "arch");
 
-  /* ----------------------------------------------------- the crooked house */
-
   const s = section("funhouse");
   const yaw = sectionYaw(s);
-  const house = new THREE.Group();
+  const house = buildCrookedHouse(mats, { motion });
   house.position.set(s.x, baseY, s.z);
   house.rotation.y = yaw;
-  house.name = "crooked house";
   root.add(house);
 
+  return { portals: portals.length, segments: SEGMENTS, signs: frameSigns.length + 1 };
+}
+
+/**
+ * The Crooked House funhouse on its own plot, built round a local origin so a
+ * new-level island can reuse the same model. Its door and clown face look
+ * toward local +x.
+ */
+export function buildCrookedHouse(mats, { motion } = {}) {
+  const rnd = seeded(8123);
+
+  const CANDY = ["#ff4fa3", "#31d6ff", "#ffd23f", "#7bff6a", "#ff7a3d", "#b46bff"];
+  const candyMats = CANDY.map((hex) => {
+    const m = mats.satin.clone();
+    m.color.set(hex);
+    m.name = "paint";
+    return m;
+  });
+  const candy = (i = 0) => candyMats[Math.abs(Math.round(i)) % candyMats.length];
+  const cream = mats.satin.clone();
+  cream.color.set(0xf6ecd4);
+  cream.name = "cream";
+
+  let store = new Map();
+  const put = (mat, geo) => {
+    if (!store.has(mat)) store.set(mat, []);
+    store.get(mat).push(geo);
+  };
+  const flush = (parent, label) => {
+    for (const [mat, geoms] of store) addMerged(parent, geoms, mat, `${label} ${mat.name || "part"}`);
+    store = new Map();
+  };
+  const post = (a, b, w = 0.15) => strut(a, b, w, w);
+  const bulb = (x, y, z, r = 0.11) => {
+    const g = new THREE.SphereGeometry(r, 8, 6);
+    g.translate(x, y, z);
+    put(mats.lamp, g);
+  };
+
+  const house = new THREE.Group();
+  house.name = "crooked house";
   // deck, laid out in black harlequin with neon checks and a candy edge
   put(mats.darkHarlequin, box(8.8, 0.28, 14.4, 0, 0.14, 0));
   for (let i = 0; i < 12; i++) {
@@ -564,6 +602,5 @@ export function buildFunhouse(root, mats, { motion, baseY = 0 } = {}) {
   }
 
   flush(house, "crooked house");
-
-  return { portals: portals.length, segments: SEGMENTS, signs: frameSigns.length + 1 };
+  return house;
 }

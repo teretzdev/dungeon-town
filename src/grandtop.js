@@ -21,10 +21,11 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
  * two slow carousels, the little ring carries a string of bulbs, and the tilted
  * hoops round the orb turn like a gyroscope.
  */
-export function buildGrandTop(root, mats, { baseY = 0, motion } = {}) {
+export function buildGrandTop(root, mats, { baseY = 0, motion, x = null, z = null, scale = 1 } = {}) {
   const G = GRAND_TOP;
   const grp = new THREE.Group();
-  grp.position.set(G.x, baseY, G.z);
+  grp.position.set(x ?? G.x, baseY, z ?? G.z);
+  if (scale !== 1) grp.scale.setScalar(scale);
   grp.name = "the grand top";
   root.add(grp);
 

@@ -15,13 +15,18 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
  *
  * Positions are metres on the pad; nothing here is square to anything else.
  */
-export function buildShowground(root, mats, { baseY = 0 } = {}) {
-  const rnd = seeded(6077);
+/**
+ * One striped tent of the showground (the big top or its sideshow), built round
+ * a local origin so a new-level island can reuse the same model. `face` turns
+ * the porch; by default it looks at the fighting bowl.
+ */
+export function buildShowTent(mats, { x = 0, z = 0, r, eave, peak, seed = 11, face: faceIn } = {}) {
   const grp = new THREE.Group();
-  grp.position.y = baseY;
-  grp.name = "showground";
-  root.add(grp);
-
+  grp.name = "show tent";
+  const cream = mats.paint.clone();
+  cream.color.set(0xd8c9a8);
+  const patchMat = mats.paint.clone();
+  patchMat.color.set(0x6b5a44);
   let store = new Map();
   const put = (mat, geo) => {
     if (!store.has(mat)) store.set(mat, []);
@@ -31,15 +36,6 @@ export function buildShowground(root, mats, { baseY = 0 } = {}) {
     for (const [mat, geoms] of store) addMerged(grp, geoms, mat, `${label} ${mat.name || "part"}`);
     store = new Map();
   };
-
-  const cream = mats.paint.clone();
-  cream.color.set(0xd8c9a8);
-  const patchMat = mats.paint.clone();
-  patchMat.color.set(0x6b5a44);
-
-  /* ---------------------------------------------------------- the big top */
-
-  function tent({ x, z, r, eave, peak, seed }) {
     const r2 = seeded(seed);
 
     // roof in alternating slices: candy stripe against cream, so the big top
@@ -108,7 +104,7 @@ export function buildShowground(root, mats, { baseY = 0 } = {}) {
     put(mats.canvas, box(1.9, 1.0, 0.04, x + 0.95, peak + 1.9, z, 0));
 
     // the porch, turned towards the bowl, with a blacklight sign and neon
-    const face = Math.atan2(RING.z - z, RING.x - x);
+    const face = faceIn ?? Math.atan2(RING.z - z, RING.x - x);
     const px = x + Math.cos(face) * (r - 0.2);
     const pz = z + Math.sin(face) * (r - 0.2);
     const side = { x: -Math.sin(face), z: Math.cos(face) };
@@ -135,11 +131,36 @@ export function buildShowground(root, mats, { baseY = 0 } = {}) {
       put(mats.lamp, box(0.16, 0.16, 0.16, px + Math.cos(face) * 0.9, 1.05, pz + Math.sin(face) * 0.9 + (i - 1) * 0.4));
     }
     void r2;
-  }
-
-  tent({ x: 32, z: 25, r: 7, eave: 4.2, peak: 11, seed: 11 });
-  tent({ x: 21, z: 31, r: 4, eave: 3.1, peak: 6.4, seed: 12 });
   flush("tent");
+  return grp;
+}
+
+export function buildShowground(root, mats, { baseY = 0 } = {}) {
+  const rnd = seeded(6077);
+  const grp = new THREE.Group();
+  grp.position.y = baseY;
+  grp.name = "showground";
+  root.add(grp);
+
+  let store = new Map();
+  const put = (mat, geo) => {
+    if (!store.has(mat)) store.set(mat, []);
+    store.get(mat).push(geo);
+  };
+  const flush = (label) => {
+    for (const [mat, geoms] of store) addMerged(grp, geoms, mat, `${label} ${mat.name || "part"}`);
+    store = new Map();
+  };
+
+  const cream = mats.paint.clone();
+  cream.color.set(0xd8c9a8);
+  const patchMat = mats.paint.clone();
+  patchMat.color.set(0x6b5a44);
+
+  /* ---------------------------------------------------------- the big top */
+
+  grp.add(buildShowTent(mats, { x: 32, z: 25, r: 7, eave: 4.2, peak: 11, seed: 11 }));
+  grp.add(buildShowTent(mats, { x: 21, z: 31, r: 4, eave: 3.1, peak: 6.4, seed: 12 }));
 
   /* ------------------------------------------------------- mirror tunnel */
 

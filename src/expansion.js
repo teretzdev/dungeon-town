@@ -151,57 +151,6 @@ export function buildExpansion(root, mats, { baseY = 0, motion } = {}) {
 
   // a head facing local +x at 2.48 m, the same paint kit as the spooks, but
   // built big so it can crown a gate or stand as the warden inside
-  function klownHead(putFn, px, py, pz, scale, yaw, pal, deadEye = 0) {
-    const m = new THREE.Matrix4().makeRotationY(yaw);
-    m.multiply(new THREE.Matrix4().makeScale(scale, scale, scale));
-    m.setPosition(px, py, pz);
-    const add = (mat, geo) => putFn(mat, geo.applyMatrix4(m));
-
-    const skull = new THREE.SphereGeometry(0.44, 10, 8);
-    skull.scale(0.98, 1.06, 0.94);
-    skull.translate(0, 2.48, 0);
-    add(mats.uvBone, skull);
-    for (const sd of [-1, 1]) {
-      // a deep black socket, with a cyan eye pin (or a dead eye on the gate head)
-      add(mats.trim, box(0.15, 0.28, 0.27, 0.35, 2.56, sd * 0.2));
-      if (sd === deadEye) add(mats.uvDark, box(0.07, 0.08, 0.13, 0.42, 2.55, sd * 0.2));
-      else add(mats.uvCyan, box(0.07, 0.09, 0.09, 0.42, 2.55, sd * 0.2));
-      add(pal, box(0.07, 0.09, 0.3, 0.38, 2.72, sd * 0.19, 0, sd * 0.4, 0));
-      add(pal, box(0.05, 0.32, 0.05, 0.4, 2.34, sd * 0.21));
-    }
-    const nose = new THREE.SphereGeometry(0.13, 6, 5);
-    nose.translate(0.42, 2.4, 0);
-    add(mats.uvOrange, nose);
-    for (let i = 0; i <= 6; i++) {
-      const t = -0.85 + (i / 6) * 1.7;
-      const z = Math.sin(t) * 0.29;
-      const y = 2.3 + (1 - Math.cos(t)) * 0.26;
-      add(pal, box(0.08, 0.12, 0.14, 0.39, y, z));
-      if (i === 1 || i === 5) {
-        const fang = new THREE.ConeGeometry(0.05, 0.16, 4);
-        fang.rotateX(Math.PI);
-        fang.translate(0.41, y - 0.12, z);
-        add(mats.uvBone, fang);
-      }
-    }
-    const brim = new THREE.CylinderGeometry(0.34, 0.34, 0.05, 10);
-    brim.translate(0, 2.88, 0);
-    add(pal, brim);
-    const hat = new THREE.ConeGeometry(0.3, 0.82, 8);
-    hat.rotateZ(0.16);
-    hat.translate(-0.06, 3.28, 0);
-    add(pal, hat);
-    const pom = new THREE.SphereGeometry(0.1, 6, 5);
-    pom.translate(-0.2, 3.74, 0);
-    add(mats.uvPink, pom);
-    for (const sd of [-1, 1]) {
-      const tuft = new THREE.ConeGeometry(0.09, 0.3, 5);
-      tuft.rotateZ(sd * 1.15);
-      tuft.translate(-0.06, 2.6, sd * 0.42);
-      add(pal, tuft);
-    }
-  }
-
   /* ---------------------------------------------- the locked klown gate */
 
   // steel frame above the opening
@@ -214,7 +163,7 @@ export function buildExpansion(root, mats, { baseY = 0, motion } = {}) {
   // sign over the gate, facing the yard side
   put(signKeep, box(5.6, 1.8, 0.14, gate.x, 6.05, z0 - 0.05));
   // the giant head crowning the gate, looking out over the yard
-  klownHead(put, gate.x, 4.0, z0 - 0.15, 2.05, Math.PI / 2, mats.uvPink, 1);
+  klownHead(mats, put, gate.x, 4.0, z0 - 0.15, 2.05, Math.PI / 2, mats.uvPink, 1);
   put(mats.steel, box(0.34, 4.4, 0.34, gate.x, 2.3, z0 - 0.4));
 
   // the warden: a huge lime klown head at the back of the keep, facing the
@@ -230,7 +179,7 @@ export function buildExpansion(root, mats, { baseY = 0, motion } = {}) {
       if (!ws.has(mat)) ws.set(mat, []);
       ws.get(mat).push(geo);
     };
-    klownHead(wput, 0, 2.4, 0, 1.7, -Math.PI / 2, mats.uvLime);
+    klownHead(mats, wput, 0, 2.4, 0, 1.7, -Math.PI / 2, mats.uvLime);
     wput(mats.steel, box(0.5, 4.0, 0.5, 0, 2.0, 0.5));
     wput(mats.uvDark, box(3.2, 0.5, 2.2, 0, 0.25, 0.3));
     for (const [mat, geoms] of ws) {
@@ -438,273 +387,11 @@ export function buildExpansion(root, mats, { baseY = 0, motion } = {}) {
   // a 4 ft teaspoon door bar, neon fungus and violet lanterns. Outside, rusted
   // ride-cars, busted mannequins, signs and wind-up klown heads make narrow
   // aisles.
-  const porcelain = new THREE.MeshStandardMaterial({
-    color: 0xf2ece0,
-    roughness: 0.3,
-    metalness: 0.03,
-    side: THREE.DoubleSide,
-  });
-  porcelain.name = "porcelain";
-  const gilt = new THREE.MeshStandardMaterial({ color: 0xd8a33c, roughness: 0.34, metalness: 0.72 });
-  gilt.name = "gilt";
-
-  const teaRoot = new THREE.Group();
-  teaRoot.name = TEACUP.id;
+  const teaRoot = buildTeacupShop(mats, klownHead);
   teaRoot.position.set(TEACUP.x, baseY, TEACUP.z);
   teaRoot.rotation.y = TEACUP.yaw;
   teaRoot.userData.click = "shop";
   root.add(teaRoot);
-  {
-    let ts = new Map();
-    const tput = (mat, geo) => {
-      if (!ts.has(mat)) ts.set(mat, []);
-      ts.get(mat).push(geo);
-    };
-    const L = TEACUP.cupLen;
-    const CR = TEACUP.cupR;
-    const axisY = 0.34 + CR;
-    const saucerZ = -0.5;
-
-    // the chipped saucer: a wide flat dish with a raised gilt rim, a gap and a crack
-    const saucer = new THREE.CylinderGeometry(TEACUP.saucerR, TEACUP.saucerR - 0.25, 0.36, 28, 1, true);
-    saucer.translate(0, 0.18, saucerZ);
-    tput(porcelain, saucer);
-    const saucerFloor = new THREE.CylinderGeometry(TEACUP.saucerR - 0.25, TEACUP.saucerR - 0.25, 0.06, 28);
-    saucerFloor.translate(0, 0.05, saucerZ);
-    tput(porcelain, saucerFloor);
-    const saucerRim = new THREE.TorusGeometry(TEACUP.saucerR - 0.1, 0.07, 6, 30, 5.45);
-    saucerRim.rotateX(Math.PI / 2);
-    saucerRim.rotateY(2.2);
-    saucerRim.translate(0, 0.37, saucerZ);
-    tput(gilt, saucerRim);
-    // the chip in the saucer rim and a crack running in from it
-    tput(mats.uvDark, box(1.15, 0.05, 0.24, -2.7, 0.375, saucerZ - 3.1, 0.72));
-    tput(mats.uvDark, box(1.7, 0.05, 0.08, -1.6, 0.1, saucerZ - 2.2, 0.72));
-
-    // the cup body: a lathe profile laid on its side, foot at the back, mouth at +z
-    const profile = [
-      [1.02, 0.0],
-      [1.28, 0.06],
-      [1.34, 0.36],
-      [1.7, 0.72],
-      [2.0, 1.4],
-      [2.2, 2.2],
-      [2.34, 3.0],
-      [2.4, 3.9],
-      [2.42, 4.9],
-      [2.4, 5.75],
-      [CR, L],
-    ];
-    const cup = new THREE.LatheGeometry(
-      profile.map(([r, y]) => new THREE.Vector2(r * (CR / 2.42), y * (L / 6.4))),
-      30,
-    );
-    cup.rotateX(Math.PI / 2);
-    cup.translate(0, axisY, -L / 2);
-    tput(porcelain, cup);
-    const foot = new THREE.CircleGeometry(1.02, 20);
-    foot.rotateY(Math.PI);
-    foot.translate(0, axisY, -L / 2 - 0.002);
-    tput(porcelain, foot);
-
-    // a handle on the right side of the cup
-    const handle = new THREE.TorusGeometry(1.0, 0.2, 8, 16, Math.PI);
-    handle.rotateZ(-Math.PI / 2);
-    handle.translate(CR - 0.05, axisY, -0.6);
-    tput(porcelain, handle);
-
-    // the gilt rim, with a missing chip at the top right
-    const rim = new THREE.TorusGeometry(CR, 0.16, 8, 32, Math.PI * 1.83);
-    rim.rotateZ(0.45);
-    rim.translate(0, axisY, L / 2 + 0.02);
-    tput(gilt, rim);
-
-    // the crack running from the chipped rim down the top of the cup
-    const radiusAt = (z) => {
-      const y = Math.max(0, Math.min(L, z + L / 2));
-      for (let i = 1; i < profile.length; i++) {
-        if (y <= profile[i][1] * (L / 6.4)) {
-          const [r0, y0] = profile[i - 1];
-          const [r1, y1] = profile[i];
-          const t = (y - y0 * (L / 6.4)) / ((y1 - y0) * (L / 6.4) || 1);
-          return (r0 + (r1 - r0) * t) * (CR / 2.42);
-        }
-      }
-      return CR;
-    };
-    const crack = [
-      [0.32, L / 2 - 0.02],
-      [0.12, 2.85],
-      [0.36, 2.5],
-      [0.14, 2.15],
-      [0.4, 1.75],
-      [0.2, 1.35],
-      [0.46, 0.95],
-      [0.28, 0.55],
-    ];
-    for (let i = 0; i < crack.length - 1; i++) {
-      const [ax, az] = crack[i];
-      const [bx, bz] = crack[i + 1];
-      tput(
-        mats.uvDark,
-        strut(
-          V(ax, axisY + radiusAt(az) + 0.02, az),
-          V(bx, axisY + radiusAt(bz) + 0.02, bz),
-          0.07,
-          0.05,
-        ),
-      );
-    }
-
-    // tilted shelves inside the cup, on the right of the mouth, with paint bottles
-    const BOTTLES = [mats.uvPink, mats.uvCyan, mats.uvLime, mats.uvOrange, mats.uvViolet];
-    for (const [sy, sz, tilt] of [
-      [1.55, 0.4, -0.24],
-      [2.15, 1.05, 0.18],
-      [1.85, 1.7, -0.3],
-    ]) {
-      tput(mats.wood, box(1.5, 0.1, 0.56, 0.85, sy, sz, -0.12, 0, tilt));
-      for (let bi = 0; bi < 4; bi++) {
-        const bx = 0.3 + bi * 0.34;
-        const bh = 0.26 + ((bi * 3 + Math.round(sz * 10)) % 3) * 0.08;
-        const bottle = new THREE.CylinderGeometry(0.1, 0.12, bh, 6);
-        bottle.translate(bx, sy + 0.06 + bh / 2, sz);
-        tput(BOTTLES[(bi + Math.round(sz * 7)) % BOTTLES.length], bottle);
-      }
-    }
-
-    // the 12 ft (3.66 m) counter inside, with a bucket and pulley
-    const CH = TEACUP.counterH;
-    tput(mats.wood, box(1.4, CH, 0.5, -0.95, 0.4 + CH / 2, 2.35, 0.05));
-    tput(mats.steel, box(1.5, 0.12, 0.6, -0.95, 0.4 + CH + 0.06, 2.35, 0.05));
-    const pulley = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 10);
-    pulley.rotateZ(Math.PI / 2);
-    pulley.translate(-0.95, 4.75, 2.75);
-    tput(mats.steel, pulley);
-    tput(mats.steel, strut(V(-0.95, 4.75, 3.1), V(-0.95, 4.75, 2.6), 0.06, 0.06));
-    tput(mats.steel, strut(V(-0.95, 4.75, 2.62), V(-0.95, 4.5, 2.35), 0.035, 0.035));
-    const bucket = new THREE.CylinderGeometry(0.22, 0.17, 0.32, 8, 1, true);
-    bucket.translate(-0.95, 4.35, 2.35);
-    tput(gilt, bucket);
-    const bucketBase = new THREE.CircleGeometry(0.17, 8);
-    bucketBase.rotateX(-Math.PI / 2);
-    bucketBase.translate(-0.95, 4.19, 2.35);
-    tput(gilt, bucketBase);
-
-    // a 4 ft teaspoon door bar propped at the mouth, and a second on the saucer
-    function teaspoon(x, y, z, ry, rz, len = TEACUP.spoonLen) {
-      const m = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeRotationZ(rz)).setPosition(x, y, z);
-      tput(gilt, strut(V(0, 0, 0), V(len * 0.72, 0, 0), 0.085, 0.085).applyMatrix4(m));
-      const bowl = new THREE.SphereGeometry(0.13, 8, 6);
-      bowl.scale(1.9, 0.45, 1.1);
-      bowl.translate(len * 0.86, 0, 0);
-      tput(gilt, bowl.applyMatrix4(m));
-    }
-    teaspoon(1.55, 0.8, 3.75, 0.35, 1.15);
-    teaspoon(-1.7, 0.12, 4.4, 2.5, 0.08, 1.3);
-
-    // chain-ladder from the saucer edge up to the rim lip
-    const railA0 = V(-0.62, 0.25, 4.35);
-    const railA1 = V(-0.62, 1.42, 3.32);
-    const railB0 = V(0.62, 0.25, 4.35);
-    const railB1 = V(0.62, 1.42, 3.32);
-    tput(mats.steel, strut(railA0, railA1, 0.09, 0.09));
-    tput(mats.steel, strut(railB0, railB1, 0.09, 0.09));
-    for (let i = 1; i <= 4; i++) {
-      const t = i / 5;
-      const pt = (a, b) => V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
-      tput(mats.steel, strut(pt(railA0, railA1), pt(railB0, railB1), 0.06, 0.06));
-    }
-
-    // neon fungus on the saucer and the cup
-    const fungus = [
-      [-2.6, 0.42, 1.6, mats.uvLime],
-      [2.5, 0.42, 1.2, mats.uvCyan],
-      [3.2, 0.42, -0.6, mats.uvPink],
-      [-3.2, 0.42, -1.5, mats.uvViolet],
-      [1.6, 0.42, 3.4, mats.uvLime],
-      [-1.4, 0.42, 3.6, mats.uvCyan],
-      [-1.9, 3.9, -1.2, mats.uvLime],
-      [1.8, 4.4, -1.6, mats.uvPink],
-    ];
-    for (const [fx, fy, fz, fm] of fungus) {
-      for (let i = 0; i < 3; i++) {
-        const cap = new THREE.SphereGeometry(0.16 - i * 0.03, 7, 5);
-        cap.scale(1, 0.6, 1);
-        cap.translate(fx + (i - 1) * 0.22, fy + (i === 1 ? 0.16 : 0), fz + ((i * 7) % 3 - 1) * 0.12);
-        tput(fm, cap);
-      }
-    }
-
-    // violet lanterns hung on wires at the mouth
-    for (const [lx, ly, lz] of [
-      [-1.5, 3.9, 3.5],
-      [0.2, 4.3, 3.75],
-      [1.55, 3.8, 3.45],
-    ]) {
-      tput(mats.steel, strut(V(lx, 5.1, 3.25), V(lx, ly + 0.25, lz), 0.025, 0.025));
-      const lampBall = new THREE.SphereGeometry(0.2, 8, 6);
-      lampBall.scale(1, 1.25, 1);
-      lampBall.translate(lx, ly, lz);
-      tput(mats.uvViolet, lampBall);
-    }
-
-    // narrow aisles outside: rusted ride-cars, busted mannequins and signs
-    function rideCar(cx, cz, rot) {
-      const m = new THREE.Matrix4().makeRotationY(rot).setPosition(cx, 0, cz);
-      tput(mats.rustPlate, box(1.9, 0.7, 1.0, 0, 0.62, 0).applyMatrix4(m));
-      tput(mats.rustPlate, box(1.0, 0.5, 0.92, -0.2, 1.22, 0).applyMatrix4(m));
-      tput(mats.trim, box(0.42, 0.34, 0.94, -0.2, 1.24, 0).applyMatrix4(m));
-      for (const sx of [-0.6, 0.62]) {
-        for (const sz of [-0.52, 0.52]) {
-          const wheel = new THREE.CylinderGeometry(0.26, 0.26, 0.14, 10);
-          wheel.rotateX(Math.PI / 2);
-          wheel.translate(sx, 0.28, sz);
-          tput(mats.tire, wheel.applyMatrix4(m));
-        }
-      }
-    }
-    rideCar(-3.55, 2.35, 0.5);
-    rideCar(3.6, 2.95, -0.7);
-    function mannequin(mx, mz, lean, rot) {
-      const m = new THREE.Matrix4().makeRotationY(rot).multiply(new THREE.Matrix4().makeRotationZ(lean)).setPosition(mx, 0, mz);
-      tput(mats.rag, box(0.34, 0.9, 0.24, 0, 1.05, 0).applyMatrix4(m));
-      const head = new THREE.SphereGeometry(0.19, 8, 6);
-      head.translate(0, 1.7, 0);
-      tput(porcelain, head.applyMatrix4(m));
-      tput(mats.rustPlate, box(0.36, 0.5, 0.26, 0, 0.35, 0).applyMatrix4(m));
-    }
-    mannequin(-2.9, 3.95, 0.25, 0.4);
-    mannequin(3.0, 4.35, -0.3, -0.8);
-
-    // wind-up klown heads patrolling the aisles
-    for (const [kx, kz, kyaw, kcol] of [
-      [-1.8, 4.7, 0.5, mats.uvOrange],
-      [2.15, 4.6, -0.6, mats.uvLime],
-    ]) {
-      klownHead(tput, kx, -0.62, kz, 0.5, kyaw, kcol);
-      const keyBack = new THREE.Matrix4().makeRotationY(kyaw).setPosition(kx, 0.55, kz);
-      tput(gilt, box(0.32, 0.05, 0.05, -0.22, 0, 0).applyMatrix4(keyBack));
-      const windKey = new THREE.TorusGeometry(0.13, 0.035, 5, 10, Math.PI * 1.5);
-      windKey.rotateY(Math.PI / 2);
-      windKey.translate(-0.42, 0, 0);
-      tput(gilt, windKey.applyMatrix4(keyBack));
-    }
-
-    // the shop sign over the mouth, on two tall posts
-    tput(mats.steel, box(0.2, 6.1, 0.2, -2.7, 3.05, 2.95));
-    tput(mats.steel, box(0.2, 6.1, 0.2, 2.7, 3.05, 2.95));
-    const board = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.0, 0.16), signTea);
-    board.position.set(0, 6.25, 2.9);
-    board.name = "teacup sign";
-    teaRoot.add(board);
-    noShadow(board);
-
-    for (const [mat, geoms] of ts) {
-      const mesh = addMerged(teaRoot, geoms, mat, `teacup ${mat.name || "part"}`);
-      noShadow(mesh);
-    }
-  }
 
   /* ---------------------------------------------------------- the klowns */
 
@@ -770,7 +457,7 @@ export function buildExpansion(root, mats, { baseY = 0, motion } = {}) {
       add(mats.scrap, box(0.4, 0.4, 1.0, 0.52, 3.22, 0.7, 0, 0, 0.25));
       add(patch, box(0.44, 0.09, 0.78, 0.52, 3.32, 0.7, 0, 0, 0.25));
     }
-    klownHead(add, 0, 0, 0, 1, 0, hat);
+    klownHead(mats, add, 0, 0, 0, 1, 0, hat);
     for (const [mat, geoms] of s) {
       const mesh = addMerged(g, geoms, mat, `klown ${mat.name || "part"}`);
       noShadow(mesh);
@@ -1370,3 +1057,341 @@ export function buildExpansion(root, mats, { baseY = 0, motion } = {}) {
     },
   };
 }
+
+export function klownHead(mats, putFn, px, py, pz, scale, yaw, pal, deadEye = 0) {
+    const m = new THREE.Matrix4().makeRotationY(yaw);
+    m.multiply(new THREE.Matrix4().makeScale(scale, scale, scale));
+    m.setPosition(px, py, pz);
+    const add = (mat, geo) => putFn(mat, geo.applyMatrix4(m));
+
+    const skull = new THREE.SphereGeometry(0.44, 10, 8);
+    skull.scale(0.98, 1.06, 0.94);
+    skull.translate(0, 2.48, 0);
+    add(mats.uvBone, skull);
+    for (const sd of [-1, 1]) {
+      // a deep black socket, with a cyan eye pin (or a dead eye on the gate head)
+      add(mats.trim, box(0.15, 0.28, 0.27, 0.35, 2.56, sd * 0.2));
+      if (sd === deadEye) add(mats.uvDark, box(0.07, 0.08, 0.13, 0.42, 2.55, sd * 0.2));
+      else add(mats.uvCyan, box(0.07, 0.09, 0.09, 0.42, 2.55, sd * 0.2));
+      add(pal, box(0.07, 0.09, 0.3, 0.38, 2.72, sd * 0.19, 0, sd * 0.4, 0));
+      add(pal, box(0.05, 0.32, 0.05, 0.4, 2.34, sd * 0.21));
+    }
+    const nose = new THREE.SphereGeometry(0.13, 6, 5);
+    nose.translate(0.42, 2.4, 0);
+    add(mats.uvOrange, nose);
+    for (let i = 0; i <= 6; i++) {
+      const t = -0.85 + (i / 6) * 1.7;
+      const z = Math.sin(t) * 0.29;
+      const y = 2.3 + (1 - Math.cos(t)) * 0.26;
+      add(pal, box(0.08, 0.12, 0.14, 0.39, y, z));
+      if (i === 1 || i === 5) {
+        const fang = new THREE.ConeGeometry(0.05, 0.16, 4);
+        fang.rotateX(Math.PI);
+        fang.translate(0.41, y - 0.12, z);
+        add(mats.uvBone, fang);
+      }
+    }
+    const brim = new THREE.CylinderGeometry(0.34, 0.34, 0.05, 10);
+    brim.translate(0, 2.88, 0);
+    add(pal, brim);
+    const hat = new THREE.ConeGeometry(0.3, 0.82, 8);
+    hat.rotateZ(0.16);
+    hat.translate(-0.06, 3.28, 0);
+    add(pal, hat);
+    const pom = new THREE.SphereGeometry(0.1, 6, 5);
+    pom.translate(-0.2, 3.74, 0);
+    add(mats.uvPink, pom);
+    for (const sd of [-1, 1]) {
+      const tuft = new THREE.ConeGeometry(0.09, 0.3, 5);
+      tuft.rotateZ(sd * 1.15);
+      tuft.translate(-0.06, 2.6, sd * 0.42);
+      add(pal, tuft);
+    }
+  }
+
+/**
+ * The Tilted Teacup Exchange shop, built round a local origin so the park and
+ * a new-level island both stand the same model. The cup mouth opens toward
+ * local +z.
+ */
+export function buildTeacupShop(mats, klownHead) {
+  const porcelain = new THREE.MeshStandardMaterial({
+    color: 0xf2ece0,
+    roughness: 0.3,
+    metalness: 0.03,
+    side: THREE.DoubleSide,
+  });
+  porcelain.name = "porcelain";
+  const gilt = new THREE.MeshStandardMaterial({ color: 0xd8a33c, roughness: 0.34, metalness: 0.72 });
+  gilt.name = "gilt";
+  const signTea = new THREE.MeshBasicMaterial({
+    map: signTexture({
+      title: "TILTED TEACUP EXCHANGE",
+      sub: 'MAGS "TEETH" VOLGRIN',
+      colour: "#ff2fb4",
+      icon: "eye",
+      seed: 206,
+    }),
+    side: THREE.DoubleSide,
+  });
+  const noShadow = (mesh) => {
+    if (mesh && mesh.material === signTea) mesh.castShadow = false;
+    return mesh;
+  };
+  const teaRoot = new THREE.Group();
+  teaRoot.name = TEACUP.id;
+  {
+    let ts = new Map();
+    const tput = (mat, geo) => {
+      if (!ts.has(mat)) ts.set(mat, []);
+      ts.get(mat).push(geo);
+    };
+    const L = TEACUP.cupLen;
+    const CR = TEACUP.cupR;
+    const axisY = 0.34 + CR;
+    const saucerZ = -0.5;
+
+    // the chipped saucer: a wide flat dish with a raised gilt rim, a gap and a crack
+    const saucer = new THREE.CylinderGeometry(TEACUP.saucerR, TEACUP.saucerR - 0.25, 0.36, 28, 1, true);
+    saucer.translate(0, 0.18, saucerZ);
+    tput(porcelain, saucer);
+    const saucerFloor = new THREE.CylinderGeometry(TEACUP.saucerR - 0.25, TEACUP.saucerR - 0.25, 0.06, 28);
+    saucerFloor.translate(0, 0.05, saucerZ);
+    tput(porcelain, saucerFloor);
+    const saucerRim = new THREE.TorusGeometry(TEACUP.saucerR - 0.1, 0.07, 6, 30, 5.45);
+    saucerRim.rotateX(Math.PI / 2);
+    saucerRim.rotateY(2.2);
+    saucerRim.translate(0, 0.37, saucerZ);
+    tput(gilt, saucerRim);
+    // the chip in the saucer rim and a crack running in from it
+    tput(mats.uvDark, box(1.15, 0.05, 0.24, -2.7, 0.375, saucerZ - 3.1, 0.72));
+    tput(mats.uvDark, box(1.7, 0.05, 0.08, -1.6, 0.1, saucerZ - 2.2, 0.72));
+
+    // the cup body: a lathe profile laid on its side, foot at the back, mouth at +z
+    const profile = [
+      [1.02, 0.0],
+      [1.28, 0.06],
+      [1.34, 0.36],
+      [1.7, 0.72],
+      [2.0, 1.4],
+      [2.2, 2.2],
+      [2.34, 3.0],
+      [2.4, 3.9],
+      [2.42, 4.9],
+      [2.4, 5.75],
+      [CR, L],
+    ];
+    const cup = new THREE.LatheGeometry(
+      profile.map(([r, y]) => new THREE.Vector2(r * (CR / 2.42), y * (L / 6.4))),
+      30,
+    );
+    cup.rotateX(Math.PI / 2);
+    cup.translate(0, axisY, -L / 2);
+    tput(porcelain, cup);
+    const foot = new THREE.CircleGeometry(1.02, 20);
+    foot.rotateY(Math.PI);
+    foot.translate(0, axisY, -L / 2 - 0.002);
+    tput(porcelain, foot);
+
+    // a handle on the right side of the cup
+    const handle = new THREE.TorusGeometry(1.0, 0.2, 8, 16, Math.PI);
+    handle.rotateZ(-Math.PI / 2);
+    handle.translate(CR - 0.05, axisY, -0.6);
+    tput(porcelain, handle);
+
+    // the gilt rim, with a missing chip at the top right
+    const rim = new THREE.TorusGeometry(CR, 0.16, 8, 32, Math.PI * 1.83);
+    rim.rotateZ(0.45);
+    rim.translate(0, axisY, L / 2 + 0.02);
+    tput(gilt, rim);
+
+    // the crack running from the chipped rim down the top of the cup
+    const radiusAt = (z) => {
+      const y = Math.max(0, Math.min(L, z + L / 2));
+      for (let i = 1; i < profile.length; i++) {
+        if (y <= profile[i][1] * (L / 6.4)) {
+          const [r0, y0] = profile[i - 1];
+          const [r1, y1] = profile[i];
+          const t = (y - y0 * (L / 6.4)) / ((y1 - y0) * (L / 6.4) || 1);
+          return (r0 + (r1 - r0) * t) * (CR / 2.42);
+        }
+      }
+      return CR;
+    };
+    const crack = [
+      [0.32, L / 2 - 0.02],
+      [0.12, 2.85],
+      [0.36, 2.5],
+      [0.14, 2.15],
+      [0.4, 1.75],
+      [0.2, 1.35],
+      [0.46, 0.95],
+      [0.28, 0.55],
+    ];
+    for (let i = 0; i < crack.length - 1; i++) {
+      const [ax, az] = crack[i];
+      const [bx, bz] = crack[i + 1];
+      tput(
+        mats.uvDark,
+        strut(
+          V(ax, axisY + radiusAt(az) + 0.02, az),
+          V(bx, axisY + radiusAt(bz) + 0.02, bz),
+          0.07,
+          0.05,
+        ),
+      );
+    }
+
+    // tilted shelves inside the cup, on the right of the mouth, with paint bottles
+    const BOTTLES = [mats.uvPink, mats.uvCyan, mats.uvLime, mats.uvOrange, mats.uvViolet];
+    for (const [sy, sz, tilt] of [
+      [1.55, 0.4, -0.24],
+      [2.15, 1.05, 0.18],
+      [1.85, 1.7, -0.3],
+    ]) {
+      tput(mats.wood, box(1.5, 0.1, 0.56, 0.85, sy, sz, -0.12, 0, tilt));
+      for (let bi = 0; bi < 4; bi++) {
+        const bx = 0.3 + bi * 0.34;
+        const bh = 0.26 + ((bi * 3 + Math.round(sz * 10)) % 3) * 0.08;
+        const bottle = new THREE.CylinderGeometry(0.1, 0.12, bh, 6);
+        bottle.translate(bx, sy + 0.06 + bh / 2, sz);
+        tput(BOTTLES[(bi + Math.round(sz * 7)) % BOTTLES.length], bottle);
+      }
+    }
+
+    // the 12 ft (3.66 m) counter inside, with a bucket and pulley
+    const CH = TEACUP.counterH;
+    tput(mats.wood, box(1.4, CH, 0.5, -0.95, 0.4 + CH / 2, 2.35, 0.05));
+    tput(mats.steel, box(1.5, 0.12, 0.6, -0.95, 0.4 + CH + 0.06, 2.35, 0.05));
+    const pulley = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 10);
+    pulley.rotateZ(Math.PI / 2);
+    pulley.translate(-0.95, 4.75, 2.75);
+    tput(mats.steel, pulley);
+    tput(mats.steel, strut(V(-0.95, 4.75, 3.1), V(-0.95, 4.75, 2.6), 0.06, 0.06));
+    tput(mats.steel, strut(V(-0.95, 4.75, 2.62), V(-0.95, 4.5, 2.35), 0.035, 0.035));
+    const bucket = new THREE.CylinderGeometry(0.22, 0.17, 0.32, 8, 1, true);
+    bucket.translate(-0.95, 4.35, 2.35);
+    tput(gilt, bucket);
+    const bucketBase = new THREE.CircleGeometry(0.17, 8);
+    bucketBase.rotateX(-Math.PI / 2);
+    bucketBase.translate(-0.95, 4.19, 2.35);
+    tput(gilt, bucketBase);
+
+    // a 4 ft teaspoon door bar propped at the mouth, and a second on the saucer
+    function teaspoon(x, y, z, ry, rz, len = TEACUP.spoonLen) {
+      const m = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeRotationZ(rz)).setPosition(x, y, z);
+      tput(gilt, strut(V(0, 0, 0), V(len * 0.72, 0, 0), 0.085, 0.085).applyMatrix4(m));
+      const bowl = new THREE.SphereGeometry(0.13, 8, 6);
+      bowl.scale(1.9, 0.45, 1.1);
+      bowl.translate(len * 0.86, 0, 0);
+      tput(gilt, bowl.applyMatrix4(m));
+    }
+    teaspoon(1.55, 0.8, 3.75, 0.35, 1.15);
+    teaspoon(-1.7, 0.12, 4.4, 2.5, 0.08, 1.3);
+
+    // chain-ladder from the saucer edge up to the rim lip
+    const railA0 = V(-0.62, 0.25, 4.35);
+    const railA1 = V(-0.62, 1.42, 3.32);
+    const railB0 = V(0.62, 0.25, 4.35);
+    const railB1 = V(0.62, 1.42, 3.32);
+    tput(mats.steel, strut(railA0, railA1, 0.09, 0.09));
+    tput(mats.steel, strut(railB0, railB1, 0.09, 0.09));
+    for (let i = 1; i <= 4; i++) {
+      const t = i / 5;
+      const pt = (a, b) => V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+      tput(mats.steel, strut(pt(railA0, railA1), pt(railB0, railB1), 0.06, 0.06));
+    }
+
+    // neon fungus on the saucer and the cup
+    const fungus = [
+      [-2.6, 0.42, 1.6, mats.uvLime],
+      [2.5, 0.42, 1.2, mats.uvCyan],
+      [3.2, 0.42, -0.6, mats.uvPink],
+      [-3.2, 0.42, -1.5, mats.uvViolet],
+      [1.6, 0.42, 3.4, mats.uvLime],
+      [-1.4, 0.42, 3.6, mats.uvCyan],
+      [-1.9, 3.9, -1.2, mats.uvLime],
+      [1.8, 4.4, -1.6, mats.uvPink],
+    ];
+    for (const [fx, fy, fz, fm] of fungus) {
+      for (let i = 0; i < 3; i++) {
+        const cap = new THREE.SphereGeometry(0.16 - i * 0.03, 7, 5);
+        cap.scale(1, 0.6, 1);
+        cap.translate(fx + (i - 1) * 0.22, fy + (i === 1 ? 0.16 : 0), fz + ((i * 7) % 3 - 1) * 0.12);
+        tput(fm, cap);
+      }
+    }
+
+    // violet lanterns hung on wires at the mouth
+    for (const [lx, ly, lz] of [
+      [-1.5, 3.9, 3.5],
+      [0.2, 4.3, 3.75],
+      [1.55, 3.8, 3.45],
+    ]) {
+      tput(mats.steel, strut(V(lx, 5.1, 3.25), V(lx, ly + 0.25, lz), 0.025, 0.025));
+      const lampBall = new THREE.SphereGeometry(0.2, 8, 6);
+      lampBall.scale(1, 1.25, 1);
+      lampBall.translate(lx, ly, lz);
+      tput(mats.uvViolet, lampBall);
+    }
+
+    // narrow aisles outside: rusted ride-cars, busted mannequins and signs
+    function rideCar(cx, cz, rot) {
+      const m = new THREE.Matrix4().makeRotationY(rot).setPosition(cx, 0, cz);
+      tput(mats.rustPlate, box(1.9, 0.7, 1.0, 0, 0.62, 0).applyMatrix4(m));
+      tput(mats.rustPlate, box(1.0, 0.5, 0.92, -0.2, 1.22, 0).applyMatrix4(m));
+      tput(mats.trim, box(0.42, 0.34, 0.94, -0.2, 1.24, 0).applyMatrix4(m));
+      for (const sx of [-0.6, 0.62]) {
+        for (const sz of [-0.52, 0.52]) {
+          const wheel = new THREE.CylinderGeometry(0.26, 0.26, 0.14, 10);
+          wheel.rotateX(Math.PI / 2);
+          wheel.translate(sx, 0.28, sz);
+          tput(mats.tire, wheel.applyMatrix4(m));
+        }
+      }
+    }
+    rideCar(-3.55, 2.35, 0.5);
+    rideCar(3.6, 2.95, -0.7);
+    function mannequin(mx, mz, lean, rot) {
+      const m = new THREE.Matrix4().makeRotationY(rot).multiply(new THREE.Matrix4().makeRotationZ(lean)).setPosition(mx, 0, mz);
+      tput(mats.rag, box(0.34, 0.9, 0.24, 0, 1.05, 0).applyMatrix4(m));
+      const head = new THREE.SphereGeometry(0.19, 8, 6);
+      head.translate(0, 1.7, 0);
+      tput(porcelain, head.applyMatrix4(m));
+      tput(mats.rustPlate, box(0.36, 0.5, 0.26, 0, 0.35, 0).applyMatrix4(m));
+    }
+    mannequin(-2.9, 3.95, 0.25, 0.4);
+    mannequin(3.0, 4.35, -0.3, -0.8);
+
+    // wind-up klown heads patrolling the aisles
+    for (const [kx, kz, kyaw, kcol] of [
+      [-1.8, 4.7, 0.5, mats.uvOrange],
+      [2.15, 4.6, -0.6, mats.uvLime],
+    ]) {
+      klownHead(mats, tput, kx, -0.62, kz, 0.5, kyaw, kcol);
+      const keyBack = new THREE.Matrix4().makeRotationY(kyaw).setPosition(kx, 0.55, kz);
+      tput(gilt, box(0.32, 0.05, 0.05, -0.22, 0, 0).applyMatrix4(keyBack));
+      const windKey = new THREE.TorusGeometry(0.13, 0.035, 5, 10, Math.PI * 1.5);
+      windKey.rotateY(Math.PI / 2);
+      windKey.translate(-0.42, 0, 0);
+      tput(gilt, windKey.applyMatrix4(keyBack));
+    }
+
+    // the shop sign over the mouth, on two tall posts
+    tput(mats.steel, box(0.2, 6.1, 0.2, -2.7, 3.05, 2.95));
+    tput(mats.steel, box(0.2, 6.1, 0.2, 2.7, 3.05, 2.95));
+    const board = new THREE.Mesh(new THREE.BoxGeometry(5.4, 2.0, 0.16), signTea);
+    board.position.set(0, 6.25, 2.9);
+    board.name = "teacup sign";
+    teaRoot.add(board);
+    noShadow(board);
+
+    for (const [mat, geoms] of ts) {
+      const mesh = addMerged(teaRoot, geoms, mat, `teacup ${mat.name || "part"}`);
+      noShadow(mesh);
+    }
+  }
+
+  return teaRoot;
+}
+
