@@ -18,6 +18,7 @@ import { buildGrandTop } from "./grandtop.js";
 import { buildCrookedHouse } from "./funhouse.js";
 import { buildShowTent } from "./showground.js";
 import { buildTeacupShop, klownHead } from "./expansion.js";
+import { duskSkyTexture, gritTexture } from "./textures.js";
 
 /** Metres per map pixel. */
 export const SCALE = 0.11;
@@ -255,13 +256,13 @@ export function buildNewLevelGroup() {
     return { x: dx / len, z: dz / len };
   };
 
-  const platformMat = new THREE.MeshStandardMaterial({ color: 0x24212b, roughness: 0.92 });
+  const platformMat = new THREE.MeshStandardMaterial({ map: gritTexture(31, 3), color: 0x6f6988, roughness: 0.94, metalness: 0.05 });
   const fenceMat = new THREE.MeshStandardMaterial({ color: 0x424854, roughness: 0.55, metalness: 0.45 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x9a6a3c, roughness: 0.85 });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x17151c, roughness: 0.8 });
   const postMat = new THREE.MeshStandardMaterial({ color: 0x2f3540, roughness: 0.6, metalness: 0.4 });
   const spikeMat = new THREE.MeshStandardMaterial({ color: 0xd8cfb6, roughness: 0.6 });
-  const pitMat = new THREE.MeshBasicMaterial({ color: 0x05050b });
+  const pitMat = new THREE.MeshStandardMaterial({ map: gritTexture(53, 26), color: 0x1a1528, roughness: 1, metalness: 0 });
   const neon = (hex) => new THREE.MeshBasicMaterial({ color: hex });
 
   /* ------------------------------------------------------------- the pit */
@@ -325,6 +326,7 @@ export function buildNewLevelGroup() {
 
   const roomGroups = new Map();
   const crossingDots = new Map();
+  const crossingLabels = new Map();
 
   for (const room of rooms) {
     const g = new THREE.Group();
@@ -393,16 +395,21 @@ export function buildNewLevelGroup() {
     // a big readable board in 3D: scene name and objective, on the outward edge
     // of the island, made of two back-to-back faces so it reads from any side
     const sign = roomSign(room.id);
-    const boardY = room.id === 10 ? 18.6 : 17.0;
+    // high enough to clear the landmark roofs, low enough to stay in frame
+    // when a room is selected
+    const boardY = room.id === 10 ? 14.4 : 13.5;
     const edgeR =
       room.shape === "circle"
         ? room.hx - 1.4
         : Math.min(room.hx / Math.max(0.25, Math.abs(out.x)), room.hz / Math.max(0.25, Math.abs(out.z))) - 1.4;
-    const bx = room.wx + out.x * edgeR;
-    const bz = room.wz + out.z * edgeR;
+    // set the board to one side of the outward line, on the far side from the
+    // room camera, so it never hides the landmark behind it
+    const sideOff = 3.8;
+    const bx = room.wx + out.x * edgeR + out.z * sideOff;
+    const bz = room.wz + out.z * edgeR - out.x * sideOff;
     const boardMat = new THREE.MeshBasicMaterial({ map: sceneBoardTexture(sign) });
     for (const flip of [0, Math.PI]) {
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), boardMat);
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.5), boardMat);
       const side = flip === 0 ? 0.07 : -0.07;
       board.position.set(bx + out.x * side, boardY, bz + out.z * side);
       board.rotation.y = faceRy + flip;
@@ -411,8 +418,9 @@ export function buildNewLevelGroup() {
       g.add(board);
     }
     for (const sd of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, boardY - 4, 6), postMat);
-      leg.position.set(bx + out.z * sd * 5.6 - out.x * 0.3, (boardY - 4) / 2, bz - out.x * sd * 5.6 - out.z * 0.3);
+      const legH = boardY - 2.6;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, legH, 6), postMat);
+      leg.position.set(bx + out.z * sd * 4.0 - out.x * 0.3, legH / 2, bz - out.x * sd * 4.0 - out.z * 0.3);
       leg.userData.roomId = room.id;
       g.add(leg);
     }
@@ -455,14 +463,17 @@ export function buildNewLevelGroup() {
 
     // a floating badge over the crossing: kind, name and room pair
     const mid = between(c, 0.5);
-    const labelY = { plank: 5.2, spring: 10.4, slide: 5.8, chute: 5.6, coaster: 10.2 }[c.kind] || 6;
+    // tube, chute and plank badges float above the landmark roofs, so they read
+    // from the overview without hiding a building
+    const labelY = { plank: 7.6, spring: 12.6, slide: 12.6, chute: 11.8, coaster: 13.4 }[c.kind] || 7;
     const label = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: crossingLabelTexture(c), transparent: true, depthWrite: false }),
     );
     label.position.set(mid.x, labelY, mid.z);
-    label.scale.set(9, 3.4, 1);
+    label.scale.set(7.2, 2.7, 1);
     label.name = `crossing-label ${c.id}`;
     g.add(label);
+    crossingLabels.set(c.id, label);
   }
 
   // verify every room's board sign uses its scene title and objective
@@ -475,7 +486,15 @@ export function buildNewLevelGroup() {
     crossingFor(r.id, r.links[0]);
   }
 
-  return { root, rooms: roomGroups, crossings, crossingDots, sceneColours: SCENE_CSS, roomColours: SCENE_CSS };
+  // every solid lit mesh casts and takes shadows; boards, neon, labels and the
+  // pit floor do not
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.isMeshStandardMaterial) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+
+  return { root, rooms: roomGroups, crossings, crossingDots, crossingLabels, sceneColours: SCENE_CSS, roomColours: SCENE_CSS };
 }
 
 /* ---------------------------------------------------------------- fences */
@@ -649,8 +668,19 @@ function addDoor(g, room, door, colour, mats) {
  */
 function addLandmarks(g, room, doors, mats, parkMats) {
   const neonMat = new THREE.MeshBasicMaterial({ color: SCENE_COLOUR[room.scene] });
-  const iron = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: 0.5, metalness: 0.5 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1922, roughness: 0.65, metalness: 0.25 });
+  // the park's own textured steel for the iron, and a dark version of it for
+  // the keep walls, so the non-park landmarks match the park's metal response
+  const iron = parkMats.steel;
+  const dark = parkMats.steel.clone();
+  dark.color.set(0x2a2632);
+  dark.roughness = 0.7;
+  dark.metalness = 0.35;
+  // tinted canvas cloth for the dark tents, with the park's canvas weave
+  const cloth = (hex) => {
+    const m = parkMats.canvas.clone();
+    m.color.set(hex);
+    return m;
+  };
   const cream = new THREE.MeshStandardMaterial({ color: 0xf2ece0, roughness: 0.45, side: THREE.DoubleSide });
   const bone = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.6 });
   const pink = new THREE.MeshStandardMaterial({ color: 0xff2fb4, roughness: 0.42, side: THREE.DoubleSide });
@@ -752,9 +782,9 @@ function addLandmarks(g, room, doors, mats, parkMats) {
     /* ------------------------------------------ 2 three dark tents */
     case 2: {
       const tents = [
-        { x: WX - 3.7, z: WZ - 1.7, r: 2.9, mat: cyan, name: "FORTUNE", sub: "fortuna stitch", colour: "#22e6ff" },
-        { x: WX + 0.5, z: WZ + 2.3, r: 2.5, mat: pink, name: "PRIZE", sub: "rigged games", colour: "#ff2fb4" },
-        { x: WX + 4.3, z: WZ - 1.4, r: 2.7, mat: orange, name: "REPAIR", sub: "illegal shortcuts", colour: "#ff8a3d" },
+        { x: WX - 3.7, z: WZ - 1.7, r: 2.9, mat: cloth(0x3fd9ff), name: "FORTUNE", sub: "fortuna stitch", colour: "#22e6ff" },
+        { x: WX + 0.5, z: WZ + 2.3, r: 2.5, mat: cloth(0xff4fc0), name: "PRIZE", sub: "rigged games", colour: "#ff2fb4" },
+        { x: WX + 4.3, z: WZ - 1.4, r: 2.7, mat: cloth(0xff9a4a), name: "REPAIR", sub: "illegal shortcuts", colour: "#ff8a3d" },
       ];
       for (const t of tents) {
         cyl(t.r, t.r * 1.04, 2.1, dark, t.x, 1.05, t.z, 20);
@@ -804,10 +834,10 @@ function addLandmarks(g, room, doors, mats, parkMats) {
     /* ------------------------------------------------ 4 crooked house */
     case 4: {
       // the park's Crooked House, turned so its door and clown face look out
-      parkModel(buildCrookedHouse(parkMats), WX, WZ - 0.8, -Math.PI / 2, 0.6);
-      sign("THE CROOKED HOUSE", "funhouse · crawlspace to the big top", "#22e6ff", 5.0, WX, 7.4, WZ + 4.2);
-      post(WX - 2.8, WZ + 4.2, 7.0, 0.1);
-      post(WX + 2.8, WZ + 4.2, 7.0, 0.1);
+      parkModel(buildCrookedHouse(parkMats), WX, WZ - 0.8, -Math.PI / 2, 0.72);
+      sign("THE CROOKED HOUSE", "funhouse · crawlspace to the big top", "#22e6ff", 5.0, WX, 8.6, WZ + 5.3);
+      post(WX - 2.8, WZ + 5.3, 8.2, 0.1);
+      post(WX + 2.8, WZ + 5.3, 8.2, 0.1);
       break;
     }
 
@@ -816,7 +846,7 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       // the park's Tilted Teacup Exchange: cracked porcelain cup on its chipped
       // saucer, gilt rim, chain-ladder, tall counter, teaspoon door bar, shop
       // sign and wind-up klown heads, at full park size with the mouth outward
-      parkModel(buildTeacupShop(parkMats, klownHead), WX, WZ - 0.4, 0, 1.15);
+      parkModel(buildTeacupShop(parkMats, klownHead), WX, WZ - 0.4, 0.95, 1.15);
       break;
     }
 
@@ -1281,16 +1311,26 @@ export const VIEW_POINTS = {
 
 /** Mount the draft level in a container and return handles to drive it. */
 export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(container.clientWidth || 640, container.clientHeight || 520);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.35;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   container.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0e0b18);
-  scene.fog = new THREE.Fog(0x0e0b18, 110, 320);
+  // the park's dusk sky as the backdrop, the fog colour and the reflections the
+  // metal and mirror pick up, so the islands sit in a lit place and not a void
+  const dusk = duskSkyTexture();
+  dusk.mapping = THREE.EquirectangularReflectionMapping;
+  scene.background = dusk;
+  scene.fog = new THREE.Fog(0x241c3c, 130, 380);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(dusk).texture;
+  scene.environmentIntensity = 0.85;
   const camera = new THREE.PerspectiveCamera(46, (container.clientWidth || 640) / (container.clientHeight || 520), 0.5, 700);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -1299,10 +1339,24 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   controls.maxDistance = 240;
   controls.maxPolarAngle = Math.PI * 0.62;
 
-  scene.add(new THREE.HemisphereLight(0x9db4ff, 0x2a2140, 2.0));
-  const sun = new THREE.DirectionalLight(0xfff0dd, 2.8);
+  scene.add(new THREE.HemisphereLight(0x9db4ff, 0x2a2140, 1.25));
+  const sun = new THREE.DirectionalLight(0xffe8cf, 2.4);
   sun.position.set(-46, 90, 40);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -70;
+  sun.shadow.camera.right = 70;
+  sun.shadow.camera.top = 70;
+  sun.shadow.camera.bottom = -70;
+  sun.shadow.camera.near = 10;
+  sun.shadow.camera.far = 260;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.05;
   scene.add(sun);
+  // a cool rim light from behind, so the roofs and masts have an edge
+  const rim = new THREE.DirectionalLight(0x66d9ff, 0.9);
+  rim.position.set(60, 40, -50);
+  scene.add(rim);
   const pink = new THREE.PointLight(0xff2fb4, 260, 90, 2);
   pink.position.set(-2, 14, 26);
   const lime = new THREE.PointLight(0xa6ff3d, 260, 90, 2);
@@ -1311,7 +1365,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   cyan.position.set(-8, 14, -28);
   scene.add(pink, lime, cyan);
 
-  const { root, rooms, crossingDots } = buildNewLevelGroup();
+  const { root, rooms, crossingDots, crossingLabels } = buildNewLevelGroup();
   scene.add(root);
 
   const roomList = layoutRooms();
@@ -1333,6 +1387,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
     const v = VIEW_POINTS[name] || VIEW_POINTS.overview;
     goalPos.set(...v.pos);
     goalTarget.set(...v.target);
+    if (name === "overview") clearHighlight();
   }
 
   const cxAvg = roomList.reduce((s, r) => s + r.wx, 0) / roomList.length;
@@ -1348,14 +1403,29 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
     dx /= len;
     dz /= len;
     goalTarget.set(r.wx - dx * 0.5, 4.6, r.wz - dz * 0.5);
-    goalPos.set(r.wx + dx * 36 - dz * 5, 25, r.wz + dz * 36 + dx * 5);
+    goalPos.set(r.wx + dx * 29 - dz * 4, 20, r.wz + dz * 29 + dx * 4);
   }
 
   /** Show the guide dots of every crossing that touches this room. */
   function highlightRoom(id) {
     for (const c of crossingsWorld) {
+      const touches = c.from === id || c.to === id;
       const dots = crossingDots.get(c.id);
-      if (dots) dots.visible = c.from === id || c.to === id;
+      if (dots) dots.visible = touches;
+      // badges of the selected room's crossings stay readable but see-through,
+      // so they do not hide the landmark; the other badges nearly fade out
+      const label = crossingLabels.get(c.id);
+      if (label) label.material.opacity = touches ? 0.55 : 0.15;
+    }
+  }
+
+  /** Back to the overview: every crossing badge are solid again. */
+  function clearHighlight() {
+    for (const c of crossingsWorld) {
+      const dots = crossingDots.get(c.id);
+      if (dots) dots.visible = false;
+      const label = crossingLabels.get(c.id);
+      if (label) label.material.opacity = 1;
     }
   }
 
