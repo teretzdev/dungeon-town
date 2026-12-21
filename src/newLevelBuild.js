@@ -471,11 +471,11 @@ export function buildNewLevelGroup() {
     }
     const legH = boardY - boardH / 2;
     for (const sd of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, legH, 6), postMat);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, legH, 6), postMat);
       leg.position.set(
-        bx + out.z * sd * (boardW / 2 - 0.5) - out.x * 0.25,
+        bx + out.z * sd * (boardW / 2 - 0.15) - out.x * 0.25,
         legH / 2,
-        bz - out.x * sd * (boardW / 2 - 0.5) - out.z * 0.25,
+        bz - out.x * sd * (boardW / 2 - 0.15) - out.z * 0.25,
       );
       leg.userData.roomId = room.id;
       g.add(leg);
@@ -827,9 +827,10 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       }
       boxM(10.4, 1.1, 1.9, iron, WX, 6.7, WZ - 2.2);
       boxM(10.8, 0.16, 2.0, neonMat, WX, 7.3, WZ - 2.2);
-      sign("WELCOME, WORTHLESS WANDERERS", "PLEASE REMAIN PANICKED", "#ffd24a", 9.0, WX, 8.2, WZ - 1.25);
-      post(WX - 4.2, WZ - 1.25, 7.5, 0.12);
-      post(WX + 4.2, WZ - 1.25, 7.5, 0.12);
+      // the gate sign sits low on the arch, clear of the scene board above it
+      sign("WELCOME, WORTHLESS WANDERERS", "PLEASE REMAIN PANICKED", "#ffd24a", 8.2, WX, 7.7, WZ - 1.25);
+      post(WX - 3.8, WZ - 1.25, 7.0, 0.12);
+      post(WX + 3.8, WZ - 1.25, 7.0, 0.12);
       // the turnstile turned weapon rack
       for (const sd of [-1, 1]) cyl(0.12, 0.12, 1.5, iron, WX + sd * 1.3, 0.75, WZ + 1.4, 6);
       for (const y of [0.5, 0.95, 1.4]) boxM(2.9, 0.09, 0.09, iron, WX, y, WZ + 1.4);
