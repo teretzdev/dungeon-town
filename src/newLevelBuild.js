@@ -19,6 +19,7 @@ import { buildCrookedHouse } from "./funhouse.js";
 import { buildShowTent } from "./showground.js";
 import { buildTeacupShop, klownHead } from "./expansion.js";
 import { duskSkyTexture, gritTexture } from "./textures.js";
+import { Motion } from "./motion.js";
 
 /** Metres per map pixel. */
 export const SCALE = 0.11;
@@ -26,17 +27,10 @@ const OX = 610;
 const OY = 960;
 const PIT_Y = -2.6;
 /** Room camera place relative to the room centre: metres out along the outward line, height, side offset, and aim height. */
-const FOCUS = { aim: 4.2, side: 2.5, maxOut: 26 };
+const FOCUS = { aim: 6.6, side: 2.5, maxOut: 40 };
 
 const SCENE_COLOUR = { 1: 0xffd24a, 2: 0xff8a3d, 3: 0x22e6ff, 4: 0xff2fb4, 5: 0xa6ff3d };
 const SCENE_CSS = { 1: "#ffd24a", 2: "#ff8a3d", 3: "#22e6ff", 4: "#ff2fb4", 5: "#a6ff3d" };
-const WALL_COLOURS = {
-  1: [0x6b5a4a, 0x8a7a62, 0x4a4038],
-  2: [0x9a4a2a, 0x6e5c4a, 0x3a3540],
-  3: [0x2a5f6e, 0x3a4e66, 0x4a3a6e],
-  4: [0x8a2a6a, 0x4a2a5a, 0x7a3a3a],
-  5: [0x4a7a2a, 0x6a2a6a, 0x2a2a2a],
-};
 
 function rngFor(seed) {
   let s = seed % 2147483647;
@@ -127,8 +121,11 @@ export function roomViews(rooms = layoutRooms()) {
       const score = clear - 0.22 * Math.abs(deg);
       if (!best || score > best.score) best = { score, ux, uz, clear };
     }
-    const dist = Math.min(FOCUS.maxOut, Math.max(11, best.clear - 4));
-    views.set(r.id, { x: best.ux, z: best.uz, dist, up: 2.4 + dist * 0.56, side: FOCUS.side });
+    // the camera stands 20 metres of clear view past the board edge, so the
+    // whole scene board (top at 15.3) and the fence foot both fit in the frame
+    const edgeR = extentAlong(r, best.ux, best.uz) - 0.6;
+    const dist = Math.min(FOCUS.maxOut, Math.max(14, Math.min(best.clear - 4, edgeR + 20)));
+    views.set(r.id, { x: best.ux, z: best.uz, dist, up: FOCUS.aim + dist * 0.3, side: FOCUS.side, aim: FOCUS.aim });
   }
   return views;
 }
@@ -311,7 +308,6 @@ export function buildNewLevelGroup() {
   const platformMat = new THREE.MeshStandardMaterial({ map: gritTexture(31, 3), color: 0x6f6988, roughness: 0.94, metalness: 0.05 });
   const fenceMat = new THREE.MeshStandardMaterial({ color: 0x424854, roughness: 0.55, metalness: 0.45 });
   const woodMat = new THREE.MeshStandardMaterial({ color: 0x9a6a3c, roughness: 0.85 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: 0x17151c, roughness: 0.8 });
   const postMat = new THREE.MeshStandardMaterial({ color: 0x2f3540, roughness: 0.6, metalness: 0.4 });
   const spikeMat = new THREE.MeshStandardMaterial({ color: 0xd8cfb6, roughness: 0.6 });
   const pitMat = new THREE.MeshStandardMaterial({ map: gritTexture(53, 26), color: 0x1a1528, roughness: 1, metalness: 0 });
@@ -376,6 +372,9 @@ export function buildNewLevelGroup() {
   // islands (Grand Top, Crooked House, teacup shop, big top) look as they do
   // in the built park
   const parkMats = makeMaterials();
+  // the park's looping motion, so the reused models and the big-top key move
+  // on the islands as they do in the built park
+  const motion = new Motion();
 
   const roomGroups = new Map();
   const crossingDots = new Map();
@@ -436,7 +435,7 @@ export function buildNewLevelGroup() {
     const out = outward(room);
     const faceRy = Math.atan2(out.x, out.z);
     const before = g.children.length;
-    addLandmarks(g, room, doors, { platformMat, roofMat, woodMat }, parkMats);
+    addLandmarks(g, room, doors, { platformMat, woodMat }, parkMats, motion);
     if (Math.abs(faceRy) > 0.01) {
       const m = new THREE.Matrix4()
         .makeTranslation(room.wx, 0, room.wz)
@@ -550,7 +549,7 @@ export function buildNewLevelGroup() {
     o.receiveShadow = true;
   });
 
-  return { root, rooms: roomGroups, crossings, crossingDots, crossingLabels, sceneColours: SCENE_CSS, roomColours: SCENE_CSS };
+  return { root, rooms: roomGroups, crossings, crossingDots, crossingLabels, motion, sceneColours: SCENE_CSS, roomColours: SCENE_CSS };
 }
 
 /* ---------------------------------------------------------------- fences */
@@ -727,7 +726,7 @@ function addDoor(g, room, door, colour, mats) {
  * Big Top with the key, the Keep exit chute and the Klown Keep with the lime
  * warden head. Small side stalls only fill the edges.
  */
-function addLandmarks(g, room, doors, mats, parkMats) {
+function addLandmarks(g, room, doors, mats, parkMats, motion) {
   const neonMat = new THREE.MeshBasicMaterial({ color: SCENE_COLOUR[room.scene] });
   // the park's own textured steel for the iron, and a dark version of it for
   // the keep walls, so the non-park landmarks match the park's metal response
@@ -750,7 +749,6 @@ function addLandmarks(g, room, doors, mats, parkMats) {
   const lime = new THREE.MeshStandardMaterial({ color: 0xa6ff3d, emissive: 0x365a00, roughness: 0.45 });
   const black = new THREE.MeshBasicMaterial({ color: 0x05050b });
   const yellow = new THREE.MeshBasicMaterial({ color: 0xffe066 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xd8a33c, roughness: 0.35, metalness: 0.7 });
   const sand = new THREE.MeshStandardMaterial({ color: 0xd9b778, roughness: 0.9 });
   const WX = room.wx;
   const WZ = room.wz;
@@ -884,7 +882,7 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       // the park's Grand Top: vortex roof, eight masts, ribbon rings and the
       // mirrored orb, scaled to stand over the island bowl
       const topHolder = new THREE.Group();
-      buildGrandTop(topHolder, parkMats, { baseY: 0, x: 0, z: 0 });
+      buildGrandTop(topHolder, parkMats, { baseY: 0, x: 0, z: 0, motion });
       parkModel(topHolder.children[0], bx, bz, 0, 0.34);
       // the crowd slogan on the sand
       sign("HURT IS FUNNY FROM FAR AWAY", "the scrapring fighting bowl", "#ff8a3d", 6.2, bx, 1.4, bz + 5.1);
@@ -895,9 +893,9 @@ function addLandmarks(g, room, doors, mats, parkMats) {
 
     /* ------------------------------------------------ 4 crooked house */
     case 4: {
-      // the park's Crooked House, turned so its door and clown face look out;
-      // no extra sign in front, so the painted face stays clear
-      parkModel(buildCrookedHouse(parkMats), WX, WZ - 0.8, -Math.PI / 2, 0.72);
+      // the park's Crooked House; it faces local +x and the outer rotation
+      // turns it outward, so no extra sign in front of the painted face
+      parkModel(buildCrookedHouse(parkMats, { motion }), WX, WZ - 0.8, 0, 0.72);
       break;
     }
 
@@ -906,7 +904,7 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       // the park's Tilted Teacup Exchange: cracked porcelain cup on its chipped
       // saucer, gilt rim, chain-ladder, tall counter, teaspoon door bar, shop
       // sign and wind-up klown heads, at full park size with the mouth outward
-      parkModel(buildTeacupShop(parkMats, klownHead), WX, WZ - 0.4, 0, 1.15);
+      parkModel(buildTeacupShop(parkMats, klownHead, { motion }), WX, WZ - 0.4, 0, 1.15);
       break;
     }
 
@@ -986,16 +984,19 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       const BX = WX - 1.2;
       const BZ = WZ - 2.0;
       // the park's Showground big top: striped roof, blacklight murals, scrap
-      // patches, masts and guy ropes, its porch and sign looking outward
-      const tentGrp = buildShowTent(parkMats, { x: 0, z: 0, r: 7, eave: 4.2, peak: 11, seed: 11, face: Math.PI / 2 });
+      // patches, masts and guy ropes; porch faces local +x, outer rotation
+      // turns it outward
+      const tentGrp = buildShowTent(parkMats, { x: 0, z: 0, r: 7, eave: 4.2, peak: 11, seed: 11, face: 0, motion });
       parkModel(tentGrp, BX, BZ, 0, 0.9);
       // the oversized big-top key on a crate under a spotlight
       const KX = WX + 3.9;
       const KZ = WZ + 2.6;
       boxM(2.0, 1.15, 1.7, mats.woodMat, KX, 0.58, KZ);
       boxM(2.2, 0.12, 1.9, dark, KX, 1.2, KZ);
+      const keyHolder = new THREE.Group();
+      keyHolder.position.set(KX, 2.7, KZ);
+      keyHolder.name = "big-top-key";
       const key = new THREE.Group();
-      key.position.set(KX, 2.7, KZ);
       key.rotation.set(0.1, 0.35, 0.14);
       const kShaft = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.34, 0.38), yellow);
       const kToothA = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.05, 0.38), yellow);
@@ -1005,15 +1006,21 @@ function addLandmarks(g, room, doors, mats, parkMats) {
       const kBow = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.24, 8, 20), yellow);
       kBow.position.x = -2.3;
       key.add(kShaft, kToothA, kToothB, kBow);
-      tag(key);
-      g.add(key);
+      keyHolder.add(key);
+      // the key turns slowly over its crate, as if hung on a invisible wire
+      motion.addSpin(keyHolder, { turns: 1 });
+      tag(keyHolder);
+      g.add(keyHolder);
       // glow ring and a pale spotlight cone from above
       ring(2.3, 0.1, yellow, KX, 0.09, KZ);
       const spot = add(new THREE.Mesh(new THREE.ConeGeometry(2.5, 7.5, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.11, depthWrite: false })), KX, 5.6, KZ);
       spot.name = "key spotlight";
-      sign("BIG-TOP KEY", "ON A CRATE UNDER A SPOTLIGHT", "#ffd24a", 4.2, KX, 4.5, KZ + 2.4);
-      post(KX - 1.7, KZ + 2.4, 4.1, 0.1);
-      post(KX + 1.7, KZ + 2.4, 4.1, 0.1);
+      // the sign stands beside the key, so it never hides the key from the room camera
+      const SX = KX + 2.1;
+      const SZ = KZ + 0.6;
+      sign("BIG-TOP KEY", "ON A CRATE UNDER A SPOTLIGHT", "#ffd24a", 3.8, SX, 4.5, SZ);
+      post(SX - 1.5, SZ, 4.1, 0.1);
+      post(SX + 1.5, SZ, 4.1, 0.1);
       break;
     }
 
@@ -1425,7 +1432,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
   cyan.position.set(-8, 14, -28);
   scene.add(pink, lime, cyan);
 
-  const { root, rooms, crossingDots, crossingLabels } = buildNewLevelGroup();
+  const { root, rooms, crossingDots, crossingLabels, motion } = buildNewLevelGroup();
   scene.add(root);
 
   const roomList = layoutRooms();
@@ -1457,7 +1464,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
     if (!r || !v) return;
     // stand on the island's open outward line, so the camera looks over clear
     // pit at the landmark and its outward-facing scene board
-    goalTarget.set(r.wx - v.x * 0.4, FOCUS.aim, r.wz - v.z * 0.4);
+    goalTarget.set(r.wx - v.x * 0.4, v.aim, r.wz - v.z * 0.4);
     goalPos.set(r.wx + v.x * v.dist - v.z * v.side, v.up, r.wz + v.z * v.dist + v.x * v.side);
   }
 
@@ -1588,6 +1595,7 @@ export function createNewLevelView(container, { onSelect, onCrossing } = {}) {
       controls.target.lerp(goalTarget, k);
       controls.update();
     }
+    motion.update(clock.elapsedTime);
     renderer.render(scene, camera);
   });
 

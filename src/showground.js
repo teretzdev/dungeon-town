@@ -20,7 +20,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
  * a local origin so a new-level island can reuse the same model. `face` turns
  * the porch; by default it looks at the fighting bowl.
  */
-export function buildShowTent(mats, { x = 0, z = 0, r, eave, peak, seed = 11, face: faceIn } = {}) {
+export function buildShowTent(mats, { x = 0, z = 0, r, eave, peak, seed = 11, face: faceIn, motion } = {}) {
   const grp = new THREE.Group();
   grp.name = "show tent";
   const cream = mats.paint.clone();
@@ -101,7 +101,18 @@ export function buildShowTent(mats, { x = 0, z = 0, r, eave, peak, seed = 11, fa
       if (i % 2 === 0) put(mats.steel, box(0.2, 0.4, 0.2, x + Math.cos(a) * (r + 2.6), 0.2, z + Math.sin(a) * (r + 2.6)));
     }
     put(mats.steel, box(0.22, peak + 2.4, 0.22, x, (peak + 2.4) / 2, z));
-    put(mats.canvas, box(1.9, 1.0, 0.04, x + 0.95, peak + 1.9, z, 0));
+    // the pennant on the centre pole is its own pivot, so it flaps in the wind
+    {
+      const flag = new THREE.Group();
+      flag.name = "big-top-pennant";
+      flag.position.set(x, peak + 1.9, z);
+      const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 0.04).translate(0.95, 0, 0), mats.canvas);
+      cloth.castShadow = true;
+      cloth.receiveShadow = true;
+      flag.add(cloth);
+      grp.add(flag);
+      motion?.addFlap(flag, { phase: 0.4, amp: 0.38, lift: 0.1, rate: 12 });
+    }
 
     // the porch, turned towards the bowl, with a blacklight sign and neon
     const face = faceIn ?? Math.atan2(RING.z - z, RING.x - x);

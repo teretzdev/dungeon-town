@@ -1114,7 +1114,7 @@ export function klownHead(mats, putFn, px, py, pz, scale, yaw, pal, deadEye = 0)
  * a new-level island both stand the same model. The cup mouth opens toward
  * local +z.
  */
-export function buildTeacupShop(mats, klownHead) {
+export function buildTeacupShop(mats, klownHead, { motion } = {}) {
   const porcelain = new THREE.MeshStandardMaterial({
     color: 0xf2ece0,
     roughness: 0.3,
@@ -1363,18 +1363,33 @@ export function buildTeacupShop(mats, klownHead) {
     mannequin(-2.9, 3.95, 0.25, 0.4);
     mannequin(3.0, 4.35, -0.3, -0.8);
 
-    // wind-up klown heads patrolling the aisles
-    for (const [kx, kz, kyaw, kcol] of [
+    // wind-up klown heads patrolling the aisles: each is its own group, so it
+    // can turn slowly on its spot when a motion is passed in
+    for (const [hi, [kx, kz, kyaw, kcol]] of [
       [-1.8, 4.7, 0.5, mats.uvOrange],
       [2.15, 4.6, -0.6, mats.uvLime],
-    ]) {
-      klownHead(mats, tput, kx, -0.62, kz, 0.5, kyaw, kcol);
+    ].entries()) {
+      let hs = new Map();
+      const hput = (mat, geo) => {
+        if (!hs.has(mat)) hs.set(mat, []);
+        hs.get(mat).push(geo);
+      };
+      klownHead(mats, hput, kx, -0.62, kz, 0.5, kyaw, kcol);
       const keyBack = new THREE.Matrix4().makeRotationY(kyaw).setPosition(kx, 0.55, kz);
-      tput(gilt, box(0.32, 0.05, 0.05, -0.22, 0, 0).applyMatrix4(keyBack));
+      hput(gilt, box(0.32, 0.05, 0.05, -0.22, 0, 0).applyMatrix4(keyBack));
       const windKey = new THREE.TorusGeometry(0.13, 0.035, 5, 10, Math.PI * 1.5);
       windKey.rotateY(Math.PI / 2);
       windKey.translate(-0.42, 0, 0);
-      tput(gilt, windKey.applyMatrix4(keyBack));
+      hput(gilt, windKey.applyMatrix4(keyBack));
+      const headGrp = new THREE.Group();
+      headGrp.name = `teacup-klown-${hi}`;
+      headGrp.position.set(kx, 0, kz);
+      for (const [mat, geoms] of hs) {
+        geoms.forEach((g) => g.translate(-kx, 0, -kz));
+        addMerged(headGrp, geoms, mat, `teacup klown ${mat.name || "part"}`);
+      }
+      teaRoot.add(headGrp);
+      motion?.addSpin(headGrp, { turns: hi % 2 ? -1 : 1, phase: hi * 1.6 });
     }
 
     // the shop sign over the mouth, on two tall posts
