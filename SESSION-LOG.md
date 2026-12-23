@@ -485,9 +485,9 @@ No assistant reply or tool result was recorded for this message (session interru
     - Pages `/`, `/arena`, `/quarry`, `/arena-3d`, `/level-3d`, `/apc`, `/crawler`, `/walker`: all 200 `text/html`; index contains links to `arena.html`, `quarry.html`, `apc.html`, `crawler.html`, `walker.html`; `/arena.html` returns 307 to `/arena`.
     - All 80 referenced files return 200. The 72 non-HTML files match the local byte sizes exactly. The 8 HTML pages are each 367 bytes larger on the server than on disk (platform script injection into HTML responses), which is expected. Content types: 29 `image/png`, 26 `image/jpeg`, 10 `image/webp`, 5 `model/gltf-binary`, 2 `application/x-blender`, 8 `text/html`.
     - Spot checks: `crawler.html`, `walker.html`, `apc.html` 200 `text/html`; `riverwatch-junkyard.glb` 200 `model/gltf-binary` 962,556 bytes; `riverwatch-junkyard-3d.webp` 200 `image/webp` 151,602 bytes; `arena-diorama.glb` 200 `model/gltf-binary` 1,983,048 bytes; `arena-vtt.jpg` 200 `image/jpeg` 4,094,623 bytes.
-- This file (`SESSION-LOG.md`) is committed on top of `b7fc223` and pushed to `main`; the commit hash and push result are in the final reply for this turn.
+- This file (`SESSION-LOG.md`) was committed on top of `b7fc223` as `4d01921` "Replace the session log with a complete record of the whole chat." The first push to `main` was rejected (non-fast-forward): remote `main` had advanced from `b7fc223` to `453545c` "Add the mech render scripts and the session log" (adds `apc_shots.py`, `crawler_shots.py`, `walker_shots.py`, `docs/session-log-2026-12-23-mech-dioramas.md`; no conflict with the gallery files or `SESSION-LOG.md`). Fetched `main`, merged `FETCH_HEAD` cleanly (merge commit `4c62e43`), added this note, moved local `main` and pushed. The commit hash of the final pushed tip is in the final reply for this turn.
 
-**Assistant reply (final message of this turn):** states the log rewrite, the commit and push to `main`, the site re-sync (80 files, 33 added) and redeploy (production and preview, both published), and the live check results.
+**Assistant reply (final message of this turn):** states the log rewrite, the commit and push to `main` (after merging the new remote commit), the site re-sync (80 files, 33 added) and redeploy (production and preview, both published), and the live check results.
 
 ---
 
