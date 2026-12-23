@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { seeded } from "./textures.js";
-import { randomPaint, BALE_H, BALE_L } from "./carBale.js";
-import { insidePoly, distToEdge } from "./mapWall.js";
+import { paintAt, BALE_H, BALE_L, BALE_W } from "./carBale.js";
+import { CENTRE, MUSTER, CELLS, PONDS, CRATE_SPOTS } from "./yard.js";
+import { box, addMerged } from "./parts.js";
 
 const COURSE = BALE_H * 0.94;
 const DRUM_COLOURS = ["#7d3a2a", "#3f5b46", "#4c5560", "#8a7a58", "#6a5040", "#2f3a3f"];
@@ -50,184 +51,241 @@ export function buildGround(scene, mats, poly, { size = 2400, baseY = 0 } = {}) 
   slab.receiveShadow = true;
   scene.add(slab);
 
-  for (let i = 0; i < 8; i++) {
-    const p = pickInside(poly, rnd, 6);
-    if (!p) continue;
-    const r = 1.2 + rnd() * 2.4;
+  for (const p of PONDS) {
+    const r = 1.6 + rnd() * 1.2;
     const pool = new THREE.Mesh(new THREE.CircleGeometry(r, 22), mats.water);
     pool.rotation.x = -Math.PI / 2;
     pool.rotation.z = rnd() * Math.PI;
-    pool.position.set(p.x, baseY + 0.045, p.y);
+    pool.position.set(p.x, baseY + 0.06, p.y);
+    pool.name = "standing water";
     scene.add(pool);
   }
 }
 
-export function pickInside(poly, rnd, clearance = 0) {
-  for (let tries = 0; tries < 40; tries++) {
-    const [[minX, minZ], [maxX, maxZ]] = bounds(poly);
-    const p = new THREE.Vector2(minX + rnd() * (maxX - minX), minZ + rnd() * (maxZ - minZ));
-    if (insidePoly(p, poly) && distToEdge(p, poly) > clearance) return p;
-  }
-  return null;
-}
+/* ------------------------------------------------------------ stock cells */
 
-export function bounds(poly) {
-  let minX = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxZ = -Infinity;
-  for (const p of poly) {
-    minX = Math.min(minX, p.x);
-    maxX = Math.max(maxX, p.x);
-    minZ = Math.min(minZ, p.y);
-    maxZ = Math.max(maxZ, p.y);
-  }
-  return [
-    [minX, minZ],
-    [maxX, maxZ],
-  ];
-}
+const tangentOf = (yaw) => new THREE.Vector2(Math.cos(yaw), -Math.sin(yaw));
+const acrossOf = (tan) => new THREE.Vector2(tan.y, -tan.x);
 
-/** Inventory inside the walls: baled rows, tyre stacks, drums, scrap heaps. */
-export function buildInterior(scene, field, poly, gates, mats, { baseY = 0 } = {}) {
-  const rnd = seeded(97);
-
-  // keep stock clear of the wall, the gate approaches and each other
-  const [[minX, minZ], [maxX, maxZ]] = bounds(poly);
-  const spots = [];
-  for (let x = minX + 8; x < maxX - 8; x += 7.5) {
-    for (let z = minZ + 8; z < maxZ - 8; z += 7.5) {
-      const p = new THREE.Vector2(x + (rnd() - 0.5) * 3, z + (rnd() - 0.5) * 3);
-      if (!insidePoly(p, poly)) continue;
-      if (distToEdge(p, poly) < 9.5) continue;
-      if (gates.some((g) => p.distanceTo(g.at) < 13)) continue;
-      if (spots.some((q) => q.distanceTo(p) < 11.5)) continue;
-      spots.push(p);
+/** A stack of baled cars, its long axis running along the stock row. */
+function baleRack(field, cell, baseY, rnd, { cols = 2, rows = 2, courses = 2 } = {}) {
+  const tan = tangentOf(cell.yaw);
+  const rad = acrossOf(tan);
+  for (let c = 0; c < courses; c++) {
+    for (let r = 0; r < rows; r++) {
+      for (let k = 0; k < cols; k++) {
+        const along = (k - (cols - 1) / 2) * (BALE_L + 0.06);
+        const across = (r - (rows - 1) / 2) * (BALE_W + 0.3);
+        field.add({
+          x: cell.at.x + tan.x * along + rad.x * across,
+          y: baseY + c * COURSE + 0.02,
+          z: cell.at.y + tan.y * along + rad.y * across,
+          yaw: cell.yaw + (rnd() - 0.5) * 0.04,
+          lean: (rnd() - 0.5) * 0.02,
+          roll: (rnd() - 0.5) * 0.04,
+          scale: 0.96 + rnd() * 0.05,
+          color: paintAt(rnd),
+        });
+      }
     }
   }
+}
 
-  const rows = Math.min(spots.length, 18);
-  for (let i = 0; i < rows; i++) {
-    const p = spots[i];
-    const yaw = rnd() * Math.PI;
-    const ca = Math.cos(yaw);
-    const sa = Math.sin(yaw);
-    const cols = 4;
-    const depth = 2;
-    const courses = 3;
-    for (let c = 0; c < courses; c++) {
-      for (let r = 0; r < depth; r++) {
-        for (let k = 0; k < cols; k++) {
-          if (c === courses - 1 && rnd() < 0.18) continue;
-          const along = (k - (cols - 1) / 2) * (BALE_L + 0.12);
-          const across = (r - (depth - 1) / 2) * 1.78;
-          field.add({
-            x: p.x + ca * along - sa * across,
-            y: baseY + c * COURSE + 0.03,
-            z: p.y + sa * along + ca * across,
-            yaw: yaw + (rnd() - 0.5) * 0.07,
-            lean: (rnd() - 0.5) * 0.03,
-            roll: (rnd() - 0.5) * 0.05,
-            scale: 0.95 + rnd() * 0.06,
-            color: randomPaint(),
+/** The cairn of baled cars on the muster yard: the fort's landmark. */
+function buildMuster(scene, field, mats, baseY, rnd) {
+  addMerged(
+    scene,
+    [box(6.6, 0.22, 5.4, CENTRE.x, baseY + 0.11, CENTRE.y)],
+    mats.steel,
+    "muster plate",
+  );
+
+  // five tiers, turning a quarter each course, so it climbs like a cairn
+  const tiers = [
+    { n: 4, across: 1.55 },
+    { n: 3, across: 1.7 },
+    { n: 2, across: 1.7 },
+    { n: 1, across: 0 },
+    { n: 1, across: 0 },
+  ];
+  let y = baseY + 0.24;
+  tiers.forEach((tier, t) => {
+    const yaw = (t * Math.PI) / 2;
+    const tan = tangentOf(yaw);
+    const rad = acrossOf(tan);
+    for (let i = 0; i < tier.n; i++) {
+      const off = (i - (tier.n - 1) / 2) * tier.across;
+      field.add({
+        x: CENTRE.x + tan.x * off + rad.x * (t % 2 ? 0.4 : 0),
+        y,
+        z: CENTRE.y + tan.y * off + rad.y * (t % 2 ? 0.4 : 0),
+        yaw: yaw + (rnd() - 0.5) * 0.06,
+        roll: (rnd() - 0.5) * 0.04,
+        scale: 0.97,
+        color: paintAt(rnd),
+      });
+    }
+    y += COURSE;
+  });
+
+  // a bollard line of tyres laid round the muster yard, with gaps where the
+  // aisles come in, so the square reads as a yard and not a walled pen
+  const tyreGeo = new THREE.TorusGeometry(0.44, 0.15, 7, 18);
+  tyreGeo.rotateX(Math.PI / 2);
+  const matrices = [];
+  const lugs = [];
+  const gap = 4.4;
+  for (let x = MUSTER.x0 + gap / 2; x < MUSTER.x1; x += gap) {
+    for (const z of [MUSTER.z0 + 0.5, MUSTER.z1 - 0.5]) lugs.push(new THREE.Vector2(x, z));
+  }
+  for (let z = MUSTER.z0 + gap / 2; z < MUSTER.z1; z += gap) {
+    for (const x of [MUSTER.x0 + 0.5, MUSTER.x1 - 0.5]) lugs.push(new THREE.Vector2(x, z));
+  }
+  for (const lug of lugs) {
+    for (let k = 0; k < 5; k++) {
+      matrices.push(
+        new THREE.Matrix4().compose(
+          new THREE.Vector3(lug.x, baseY + 0.16 + k * 0.29, lug.y),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, k * 0.3, 0)),
+          new THREE.Vector3(1, 1, 1),
+        ),
+      );
+    }
+  }
+  const ring = new THREE.InstancedMesh(tyreGeo, mats.tire, matrices.length);
+  matrices.forEach((m, i) => ring.setMatrixAt(i, m));
+  ring.instanceMatrix.needsUpdate = true;
+  ring.name = "muster tyres";
+  ring.castShadow = true;
+  ring.receiveShadow = true;
+  scene.add(ring);
+}
+
+/**
+ * Inventory inside the walls, laid out by the yard plan: a rack in every cell,
+ * with the scrap yard heaps and the works' crates where their quarters are.
+ */
+export function buildInterior(scene, field, mats, { baseY = 0 } = {}) {
+  const rnd = seeded(97);
+
+  buildMuster(scene, field, mats, baseY, rnd);
+
+  // the bale yard: long racks, all on the same grid so the rows read
+  for (const cell of CELLS.filter((c) => c.kind === "bales")) {
+    baleRack(field, cell, baseY, rnd, { cols: 2, rows: 3, courses: 3 });
+  }
+
+  // stores: tyre stacks and drum racks, alternate cells
+  const tireGeo = new THREE.TorusGeometry(0.44, 0.15, 7, 18);
+  tireGeo.rotateX(Math.PI / 2);
+  const tyreMatrices = [];
+  const drums = [];
+  let store = 0;
+  for (const cell of CELLS.filter((c) => c.kind === "stores")) {
+    if (store++ % 2 === 0) {
+      const tan = tangentOf(cell.yaw);
+      for (const side of [-0.85, 0.85]) {
+        const x = cell.at.x + tan.x * side;
+        const z = cell.at.y + tan.y * side;
+        const count = 4 + Math.floor(rnd() * 3);
+        for (let k = 0; k < count; k++) {
+          tyreMatrices.push(
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(x + (rnd() - 0.5) * 0.12, baseY + 0.16 + k * 0.29, z + (rnd() - 0.5) * 0.12),
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(0, cell.yaw + rnd() * 0.1, 0)),
+              new THREE.Vector3(1, 1, 1),
+            ),
+          );
+        }
+      }
+    } else {
+      const tan = tangentOf(cell.yaw);
+      const rad = acrossOf(tan);
+      addMerged(
+        scene,
+        [box(3.6, 0.12, 2.3, cell.at.x, baseY + 0.06, cell.at.y, cell.yaw)],
+        mats.scrap,
+        "drum pallet",
+      );
+      for (let r = 0; r < 2; r++) {
+        for (let k = 0; k < 4; k++) {
+          const along = (k - 1.5) * 0.72;
+          const across = (r - 0.5) * 0.86;
+          drums.push({
+            x: cell.at.x + tan.x * along + rad.x * across,
+            y: baseY + 0.46,
+            z: cell.at.y + tan.y * along + rad.y * across,
+            colour: DRUM_COLOURS[(store + k + r) % DRUM_COLOURS.length],
           });
         }
       }
     }
   }
 
-  // loose bales dropped across the yard
-  for (let i = 0; i < 22; i++) {
-    const p = pickInside(poly, rnd, 5);
-    if (!p) continue;
-    field.add({
-      x: p.x,
-      y: baseY + 0.03,
-      z: p.y,
-      yaw: rnd() * Math.PI,
-      roll: (rnd() - 0.5) * 0.14,
-      scale: 0.93 + rnd() * 0.07,
-      color: randomPaint(),
-    });
-  }
+  const tyres = new THREE.InstancedMesh(tireGeo, mats.tire, tyreMatrices.length);
+  tyreMatrices.forEach((m, i) => tyres.setMatrixAt(i, m));
+  tyres.instanceMatrix.needsUpdate = true;
+  tyres.name = "tyre stacks";
+  tyres.castShadow = true;
+  tyres.receiveShadow = true;
+  scene.add(tyres);
 
-  // tyre stacks
-  const tireGeo = new THREE.TorusGeometry(0.44, 0.15, 7, 18);
-  tireGeo.rotateX(Math.PI / 2);
-  const tireMatrices = [];
-  for (let i = 0; i < 26; i++) {
-    const p = pickInside(poly, rnd, 6);
-    if (!p) continue;
-    const count = 3 + Math.floor(rnd() * 4);
-    for (let k = 0; k < count; k++) {
-      const m = new THREE.Matrix4().compose(
-        new THREE.Vector3(
-          p.x + (rnd() - 0.5) * 0.14,
-          baseY + 0.16 + k * 0.29,
-          p.y + (rnd() - 0.5) * 0.14,
-        ),
-        new THREE.Quaternion().setFromEuler(
-          new THREE.Euler((rnd() - 0.5) * 0.2, rnd() * Math.PI, (rnd() - 0.5) * 0.2),
-        ),
-        new THREE.Vector3(1, 1, 1),
-      );
-      tireMatrices.push(m);
-    }
-  }
-  const tires = new THREE.InstancedMesh(tireGeo, mats.tire, tireMatrices.length);
-  tireMatrices.forEach((m, i) => tires.setMatrixAt(i, m));
-  tires.instanceMatrix.needsUpdate = true;
-  tires.castShadow = true;
-  tires.receiveShadow = true;
-  scene.add(tires);
-
-  // oil drums, some on their sides
   const drumGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 14);
-  const drumCount = 84;
-  const drums = new THREE.InstancedMesh(drumGeo, mats.drum, drumCount);
+  const drumMesh = new THREE.InstancedMesh(drumGeo, mats.drum, drums.length);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
-  for (let i = 0; i < drumCount; i++) {
-    const p = pickInside(poly, rnd, 4.5) || new THREE.Vector2(0, 0);
-    const tipped = rnd() < 0.3;
-    q.setFromEuler(
-      new THREE.Euler(tipped ? Math.PI / 2 : 0, rnd() * Math.PI, tipped ? rnd() * Math.PI : 0),
-    );
-    m4.compose(
-      new THREE.Vector3(p.x, baseY + (tipped ? 0.3 : 0.45), p.y),
-      q,
-      new THREE.Vector3(1, 1, 1),
-    );
-    drums.setMatrixAt(i, m4);
-    drums.setColorAt(i, new THREE.Color(DRUM_COLOURS[i % DRUM_COLOURS.length]));
-  }
-  drums.instanceMatrix.needsUpdate = true;
-  if (drums.instanceColor) drums.instanceColor.needsUpdate = true;
-  drums.castShadow = true;
-  drums.receiveShadow = true;
-  scene.add(drums);
+  drums.forEach((drum, i) => {
+    q.setFromEuler(new THREE.Euler(0, rnd() * Math.PI, 0));
+    m4.compose(new THREE.Vector3(drum.x, drum.y, drum.z), q, new THREE.Vector3(1, 1, 1));
+    drumMesh.setMatrixAt(i, m4);
+    drumMesh.setColorAt(i, new THREE.Color(drum.colour));
+  });
+  drumMesh.instanceMatrix.needsUpdate = true;
+  if (drumMesh.instanceColor) drumMesh.instanceColor.needsUpdate = true;
+  drumMesh.name = "drum racks";
+  drumMesh.castShadow = true;
+  drumMesh.receiveShadow = true;
+  scene.add(drumMesh);
 
-  // crushed scrap heaps
-  for (let i = 0; i < 11; i++) {
-    const p = pickInside(poly, rnd, 8);
-    if (!p) continue;
-    const size = 1.5 + rnd() * 2.1;
-    const geo = new THREE.IcosahedronGeometry(size, 2);
-    const pos = geo.attributes.position;
-    for (let k = 0; k < pos.count; k++) {
-      const x = pos.getX(k);
-      const y = pos.getY(k);
-      const z = pos.getZ(k);
-      const s = 1 + 0.28 * Math.sin(x * 1.9 + z * 1.3) * Math.cos(z * 2.2 - y * 1.7);
-      pos.setXYZ(k, x * s, Math.max(y * s * 0.55, -size * 0.1), z * s);
+  // the scrap yard: big heaps with the odd rack of crushed cars between them
+  let scrapCell = 0;
+  for (const cell of CELLS.filter((c) => c.kind === "scrap")) {
+    if (scrapCell++ % 2 === 0) {
+      const size = 3.0 + rnd() * 2.0;
+      const geo = new THREE.IcosahedronGeometry(size, 2);
+      const pos = geo.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const x = pos.getX(k);
+        const y = pos.getY(k);
+        const z = pos.getZ(k);
+        const s = 1 + 0.28 * Math.sin(x * 1.9 + z * 1.3) * Math.cos(z * 2.2 - y * 1.7);
+        pos.setXYZ(k, x * s, Math.max(y * s * 0.55, -size * 0.1), z * s);
+      }
+      pos.needsUpdate = true;
+      geo.computeVertexNormals();
+      const heap = new THREE.Mesh(geo, mats.scrap);
+      heap.position.set(cell.at.x, baseY + size * 0.3, cell.at.y);
+      heap.rotation.y = cell.yaw;
+      heap.castShadow = true;
+      heap.receiveShadow = true;
+      heap.name = "scrap heap";
+      scene.add(heap);
+    } else {
+      baleRack(field, cell, baseY, rnd, { cols: 2, rows: 2, courses: 2 });
     }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
-    const heap = new THREE.Mesh(geo, mats.scrap);
-    heap.position.set(p.x, baseY + size * 0.3, p.y);
-    heap.rotation.y = rnd() * Math.PI;
-    heap.castShadow = true;
-    heap.receiveShadow = true;
-    scene.add(heap);
   }
+
+  // the works: crate stacks left where the cranes and the bench are
+  const crates = [];
+  for (const spot of CRATE_SPOTS) {
+    const tan = tangentOf(spot.yaw);
+    crates.push(box(2.6, 0.9, 1.8, spot.at.x, baseY + 0.45, spot.at.y, spot.yaw));
+    crates.push(
+      box(1.7, 0.7, 1.4, spot.at.x + tan.x * 0.4, baseY + 1.25, spot.at.y + tan.y * 0.4, spot.yaw + 0.08),
+    );
+    crates.push(
+      box(1.2, 0.5, 1.1, spot.at.x - tan.x * 0.5, baseY + 1.85, spot.at.y - tan.y * 0.5, spot.yaw - 0.1),
+    );
+  }
+  addMerged(scene, crates, mats.scrap, "work crates");
 }

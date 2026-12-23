@@ -1,10 +1,23 @@
 import * as THREE from "three";
 import { POLY, GATES, TOWERS, perimeter, closestOnPath, WALL_BASE } from "./mapWall.js";
+import {
+  CENTRE,
+  MUSTER,
+  GATE_SPURS,
+  AVENUE,
+  ZONES,
+  RING,
+  BUNKERS,
+  FENCE,
+  BARRIER_LINES,
+} from "./yard.js";
 
 const round = (n, places = 2) => {
   const f = 10 ** places;
   return Math.round(n * f) / f;
 };
+
+const point = (p) => ({ x: round(p.x), z: round(p.y) });
 
 // every war-kit placement carries a group name; the level file sorts them by it
 const KINDS = [
@@ -32,12 +45,11 @@ export function buildLevelData(root, { variant = "base" } = {}) {
   const at = new THREE.Vector3();
 
   // walk the whole tree: a truck carries its own gun, and both belong in the
-  // file. Only groups count (a merged "crane steel" part is not a placement),
-  // and a group is skipped when an ancestor already carries its name.
-  const walk = (parent, matchedName) => {
+  // file. Only groups count (a merged "crane steel" part is not a placement).
+  const walk = (parent) => {
     for (const child of parent.children) {
       const kind = child.isGroup ? kindOf(child.name) : null;
-      if (kind && child.name !== matchedName) {
+      if (kind) {
         child.getWorldPosition(at);
         counts[kind] += 1;
         objects.push({
@@ -48,23 +60,21 @@ export function buildLevelData(root, { variant = "base" } = {}) {
           z: round(at.z),
           yaw: round(child.rotation.y, 3),
         });
-        walk(child, child.name);
-      } else {
-        walk(child, matchedName);
       }
+      walk(child);
     }
   };
-  walk(root, null);
+  walk(root);
 
   const gates = GATES.map((g) => {
-    const { point, dir, dist } = closestOnPath(POLY, g.at);
+    const { point: onWall, dir, dist } = closestOnPath(POLY, g.at);
     return {
       name: g.name,
       x: round(g.at.x),
       z: round(g.at.y),
       radius: g.radius,
       main: g.main === true,
-      onWall: { x: round(point.x), z: round(point.y), gap: round(dist) },
+      onWall: { x: round(onWall.x), z: round(onWall.y), gap: round(dist) },
       facing: { x: round(dir.x, 3), z: round(dir.y, 3) },
     };
   });
@@ -80,7 +90,66 @@ export function buildLevelData(root, { variant = "base" } = {}) {
       corners: POLY.map((p) => ({ x: round(p.x), z: round(p.y) })),
     },
     gates,
-    towers: TOWERS.map((t) => ({ x: round(t.at.x), z: round(t.at.y), radius: t.radius })),
+    // how the inside is laid out, so a map tool can draw the yard's plan too
+    yard: {
+      centre: point(CENTRE),
+      muster: {
+        width: round(MUSTER.x1 - MUSTER.x0),
+        depth: round(MUSTER.z1 - MUSTER.z0),
+        x0: round(MUSTER.x0),
+        x1: round(MUSTER.x1),
+        z0: round(MUSTER.z0),
+        z1: round(MUSTER.z1),
+      },
+      roads: {
+        ring: { near: RING.near, far: RING.far, width: RING.width },
+        avenue: {
+          gate: AVENUE.gate,
+          width: AVENUE.width,
+          from: point(AVENUE.from),
+          to: point(AVENUE.to),
+        },
+        spurs: GATE_SPURS.map((s) => ({
+          gate: s.gate,
+          width: s.width,
+          from: point(s.from),
+          to: point(s.to),
+        })),
+      },
+      zones: ZONES.map((z) => ({ kind: z.kind, area: z.area })),
+      structures: {
+        bunkers: BUNKERS.map((b) => ({
+          name: b.name,
+          kind: b.kind,
+          x: round(b.at.x),
+          z: round(b.at.y),
+          yaw: round(b.yaw, 3),
+          width: b.w,
+          depth: b.d,
+          height: b.h,
+        })),
+        fence: {
+          x0: round(FENCE.x0),
+          z0: round(FENCE.z0),
+          x1: round(FENCE.x1),
+          z1: round(FENCE.z1),
+          height: FENCE.height,
+          gate: { z: FENCE.gate.z, width: FENCE.gate.width },
+        },
+        barriers: BARRIER_LINES.map((l) => ({
+          name: l.name,
+          count: l.count,
+          from: point(l.from),
+          to: point(l.to),
+        })),
+      },
+    },
+    towers: TOWERS.map((t) => ({
+      x: round(t.at.x),
+      z: round(t.at.y),
+      radius: t.radius,
+      role: t.role,
+    })),
     objects,
     counts,
   };

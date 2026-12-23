@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { seeded } from "./textures.js";
 import { randomPaint, BALE_H } from "./carBale.js";
 import { closestOnPath, outwardNormal, offsetPoly, insidePoly } from "./mapWall.js";
-import { pickInside } from "./props.js";
+import { CRANE_SPOTS, MOUND_SPOTS, WATCH_SPOTS, WORKSHOP } from "./yard.js";
 import { box, tube, strut, addMerged } from "./parts.js";
 
 const TAU = Math.PI * 2;
@@ -34,7 +34,7 @@ function ringGeometry(inner, outer, y0, y1) {
 /** Water-filled ditch round the whole circuit, with dredged banks either side. */
 export function buildMoat(scene, mats, poly, baseY) {
   // kept inside the widest mitred offset the circuit can take: any wider and
-  // the ring folds over itself at the tight corners of the west pinch
+  // the ring folds over itself at the sharp bastion points
   const bands = [
     [0.05, 1.4, baseY - 0.04, 0.2, mats.dirt, "moat inner bank"],
     [1.4, 6.4, 0.16, 0.16, mats.water, "moat"],
@@ -300,18 +300,14 @@ export function addCrane(parent, mats, { id = "crane-0", load = "magnet", lift =
   return { group: grp, slew, swing: hook, hook, load: loadGroup, top: parts.top };
 }
 
-export function buildCranes(scene, field, mats, poly, baseY, motion) {
+export function buildCranes(scene, field, mats, baseY, motion) {
   const rnd = seeded(1201);
-  const spots = [
-    new THREE.Vector2(2, 6),
-    new THREE.Vector2(-18, 34),
-  ];
-  spots.forEach((at, i) => {
+  CRANE_SPOTS.forEach((spot, i) => {
     const grp = new THREE.Group();
-    grp.position.set(at.x, baseY, at.y);
-    grp.rotation.y = rnd() * TAU;
+    grp.position.set(spot.at.x, baseY, spot.at.y);
+    grp.rotation.y = spot.yaw + (rnd() - 0.5) * 0.05;
     grp.name = "yard crane";
-    const rig = addCrane(grp, mats, { id: `yard-crane-${i}`, load: "magnet" });
+    const rig = addCrane(grp, mats, { id: spot.id, load: "magnet" });
     scene.add(grp);
 
     // the baled car on the magnet, hanging from a pivot so it can swing
@@ -330,6 +326,56 @@ export function buildCranes(scene, field, mats, poly, baseY, motion) {
     motion?.addCrane(rig, i * 1.4);
     motion?.addSwing(bale, i * 2.1);
   });
+}
+
+/* ------------------------------------------------------------- works shed */
+
+/**
+ * The works shed: four posts, a corrugated roof tipped back, a scrap back wall
+ * and the bench under it. It is the one roofed building inside the wall, so it
+ * reads as the place where the yard is mended.
+ */
+export function buildWorkshop(scene, mats, baseY) {
+  const grp = new THREE.Group();
+  grp.position.set(WORKSHOP.at.x, baseY, WORKSHOP.at.y);
+  grp.rotation.y = WORKSHOP.yaw;
+  grp.name = "works shed";
+
+  const W = 9;
+  const D = 6.5;
+  const H = 4.2;
+  const steel = [];
+  const scrap = [];
+
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      steel.push(box(0.22, H, 0.22, sx * (W / 2 - 0.3), H / 2, sz * (D / 2 - 0.3)));
+      steel.push(strut(new THREE.Vector3(sx * (W / 2 - 0.3), H - 1.2, sz * (D / 2 - 0.3)), new THREE.Vector3(sx * (W / 2 - 0.3), H, sz * 0), 0.12, 0.12));
+    }
+  }
+  // roof, tipped so the weather runs off the back
+  scrap.push(box(W + 1.0, 0.18, D + 1.0, 0, H + 0.28, 0, 0, 0.09, 0));
+  for (let i = -3; i <= 3; i++) {
+    steel.push(box(0.06, 0.07, D + 0.9, (i / 3) * (W / 2), H + 0.38, 0, 0, 0.09, 0));
+  }
+  // back wall of scrap sheet, braced
+  scrap.push(box(W, 3.1, 0.16, 0, 1.85, D / 2 - 0.35));
+  for (const sx of [-3.2, -1.1, 1.1, 3.2]) {
+    steel.push(box(0.1, 3.2, 0.1, sx, 1.9, D / 2 - 0.46));
+  }
+  // bench, with a vice and a tool board
+  scrap.push(box(6.2, 0.16, 1.1, 0, 1.0, -D / 2 + 1.3));
+  for (const sx of [-2.8, 0, 2.8]) steel.push(box(0.16, 1.0, 0.16, sx, 0.5, -D / 2 + 1.3));
+  steel.push(box(0.5, 0.3, 0.4, -2.0, 1.2, -D / 2 + 1.3));
+  scrap.push(box(5.4, 2.0, 0.1, 0, 2.2, D / 2 - 0.6));
+
+  addMerged(grp, steel, mats.steel, "shed frame");
+  addMerged(grp, scrap, mats.scrap, "shed sheet");
+
+  // a work lamp on the open side
+  addMerged(grp, [box(0.5, 0.24, 0.3, 0, H - 0.2, -D / 2 + 0.15)], mats.paint, "shed lamp");
+
+  scene.add(grp);
 }
 
 /* --------------------------------------------------------- watchtowers */
@@ -371,15 +417,12 @@ function watchtowerParts() {
   return { steel, paint };
 }
 
-export function buildWatchtowers(scene, mats, poly, baseY) {
-  const rnd = seeded(4409);
-  for (let i = 0; i < 4; i++) {
-    const at = pickInside(poly, rnd, 11);
-    if (!at) continue;
+export function buildWatchtowers(scene, mats, baseY) {
+  for (const spot of WATCH_SPOTS) {
     const grp = new THREE.Group();
-    grp.position.set(at.x, baseY, at.y);
-    grp.rotation.y = rnd() * TAU;
-    grp.name = "watchtower";
+    grp.position.set(spot.at.x, baseY, spot.at.y);
+    grp.rotation.y = spot.yaw;
+    grp.name = `${spot.gate} watchtower`;
     const { steel, paint } = watchtowerParts();
     addMerged(grp, steel, mats.steel, "tower steel");
     addMerged(grp, paint, mats.scrap, "tower lamp");
@@ -389,11 +432,9 @@ export function buildWatchtowers(scene, mats, poly, baseY) {
 
 /* ------------------------------------------------------------------ mounds */
 
-export function buildMounds(scene, field, mats, poly, baseY) {
+export function buildMounds(scene, field, mats, baseY) {
   const rnd = seeded(811);
-  for (let i = 0; i < 11; i++) {
-    const at = pickInside(poly, rnd, 13);
-    if (!at) continue;
+  MOUND_SPOTS.forEach((at, i) => {
     const r = 3.4 + rnd() * 4.2;
     const squash = 0.3 + rnd() * 0.2;
     const geo = new THREE.SphereGeometry(r, 22, 11, 0, TAU, 0, Math.PI / 2);
@@ -432,5 +473,5 @@ export function buildMounds(scene, field, mats, poly, baseY) {
         color: randomPaint(),
       });
     }
-  }
+  });
 }

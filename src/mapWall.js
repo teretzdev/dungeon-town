@@ -3,64 +3,87 @@ import { randomPaint, BALE_L, BALE_H } from "./carBale.js";
 import { seeded } from "./textures.js";
 import { box, addMerged } from "./parts.js";
 
-// The wall circuit traced off the Riverwatch map. The footprint is long and
-// lean the way the map draws it: a narrow prow at the north point, a river
-// face that bulges and steps down the east side, a headland thrust out at the
-// south-east, a thin tail running away south-west, and the shoulder above the
-// West Gate where the west face pinches back in. Vertices are map pixels.
-const S = 0.2; // metres per map pixel
-const CX = 341;
-const CY = 389;
-
-const world = (x, y) => new THREE.Vector2((x - CX) * S, (y - CY) * S);
+// The circuit is a design, not a trace. Six bastions push the parapet out
+// past the curtain walls between them, so each face can be swept from its
+// neighbours and nothing short of an engine can come at a gate unseen. The
+// five gates sit in the middle of curtains, away from the weak points.
+//
+// Corners are metres: x is east, z is south. The circuit is walked clockwise
+// from the north prow, so the outward normal points away from the yard.
+const ANCHORS = [
+  [6, -64], // the prow: north bastion, above the main gate approach
+  [60, -34], // north-east bastion, run out over the river
+  [46, -1], // the long river curtain steps back in here
+  [64, 32], // south-east bastion, where the river bends
+  [24, 40], // the old landing, low ground on the water
+  [4, 70], // south bastion, on the hill
+  [-19, 40], // the dip the South Gate sits over
+  [-63, 30], // west bastion, on the high shoulder
+  [-41, -6], // the west curtain turns north for the home run
+  [-49, -45], // north-west bastion, in the lee of the prow
+  [-13, -45], // the north curtain, where the wagon road climbs
+];
 
 /** Height of the raised yard the whole stronghold stands on. */
 export const WALL_BASE = 1.6;
 
-const RAW = [
-  // the prow: two long flanks converging on a narrow point at the top
-  [356, 52], [388, 72],
-  // the north gate sits in the tooth, then the wall runs out along the river
-  [414, 80], [452, 94], [506, 118], [556, 146], [596, 184],
-  // river face: a bulge, a stair, then the long reach down to the cape
-  [604, 232], [586, 282], [564, 332], [578, 384], [558, 430],
-  // the south-east cape, thrust east and cut back under itself
-  [594, 470], [598, 516], [558, 556], [514, 582], [464, 604],
-  // south wall past the Old Bridge and the South Gate
-  [406, 620], [346, 636], [288, 650], [232, 664], [186, 690], [148, 726],
-  // the thin south-west tail, then the long westward bulge of the lower town
-  [112, 696], [88, 654], [78, 606], [84, 558],
-  // the pinch: above the wide lower town the west face sweeps back east
-  [112, 524], [168, 494], [222, 464], [244, 428], [232, 390], [202, 366],
-  [176, 346],
-  // the north-west flank climbing back to the prow
-  [162, 322], [150, 284], [160, 246], [178, 214], [200, 186],
-  [230, 158], [262, 130], [296, 104], [322, 82], [340, 66],
-];
+/**
+ * The drawn circuit: every span between two corners gets a few gentle kinks,
+ * so the rampart reads as hand-laid and no face is dead straight. The offsets
+ * come from a fixed seed, so every rebuild puts the same corner in the same
+ * place.
+ */
+function trace(anchors, seed = 31) {
+  const rnd = seeded(seed);
+  const out = [];
+  for (let i = 0; i < anchors.length; i++) {
+    const [ax, az] = anchors[i];
+    const [bx, bz] = anchors[(i + 1) % anchors.length];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    const nx = -dz / len;
+    const nz = dx / len;
+    out.push(new THREE.Vector2(ax, az));
+    const kinks = len > 44 ? 4 : 3;
+    for (let k = 1; k <= kinks; k++) {
+      const t = k / (kinks + 1);
+      const push = (rnd() - 0.5) * 3.0;
+      out.push(new THREE.Vector2(ax + dx * t + nx * push, az + dz * t + nz * push));
+    }
+  }
+  return out;
+}
 
-export const POLY = RAW.map(([x, y]) => world(x, y));
+export const POLY = trace(ANCHORS);
 
-// Gates sit on the map's corners: the prow point, the two river bridges, the
-// south gate and the west gate at the mouth of the pinch.
+// A gate is drawn close to the middle of a curtain, then pulled onto the wall,
+// so it always sits square in its face however the kinks fall.
+const onWall = (x, z) => closestOnPath(POLY, new THREE.Vector2(x, z)).point;
+
+// Five gates: the main one under the prow, two river bridges, and one each in
+// the south and west curtains.
 export const GATES = [
-  { name: "North Gate", at: world(392, 74), radius: 3.6, main: true },
-  { name: "Mid Bridge", at: world(578, 384), radius: 5.2 },
-  { name: "The Old Bridge", at: world(406, 620), radius: 5.2 },
-  { name: "South Gate", at: world(246, 661), radius: 4.8 },
-  { name: "West Gate", at: world(244, 428), radius: 4.6 },
+  { name: "North Gate", at: onWall(26, -52), radius: 5.6, main: true },
+  { name: "Mid Bridge", at: onWall(58, 15), radius: 5.2 },
+  { name: "The Old Bridge", at: onWall(44, 36), radius: 5.2 },
+  { name: "South Gate", at: onWall(-8, 55), radius: 4.8 },
+  { name: "West Gate", at: onWall(-45, -25), radius: 4.8 },
 ];
 
-// Wall towers, including the fat round one on the south-east cape.
+// A bastion on every point of the star, a tower either side of the main gate
+// and one watching the Old Bridge approach. The west bastion is the fat one,
+// on the highest ground.
 export const TOWERS = [
-  { at: world(596, 184), radius: 3.2 },
-  { at: world(564, 332), radius: 3.2 },
-  { at: world(598, 516), radius: 3.6 },
-  { at: world(558, 556), radius: 4.8 },
-  { at: world(288, 650), radius: 3.2 },
-  { at: world(148, 726), radius: 3.0 },
-  { at: world(78, 606), radius: 3.2 },
-  { at: world(202, 366), radius: 3.1 },
-  { at: world(230, 158), radius: 3.0 },
+  { at: onWall(6, -64), radius: 3.6, role: "bastion" },
+  { at: onWall(60, -34), radius: 3.6, role: "bastion" },
+  { at: onWall(64, 32), radius: 3.6, role: "bastion" },
+  { at: onWall(4, 70), radius: 3.4, role: "bastion" },
+  { at: onWall(-63, 30), radius: 4.2, role: "bastion" },
+  { at: onWall(-49, -45), radius: 3.6, role: "bastion" },
+  { at: onWall(17, -57), radius: 3.2, role: "gate tower" },
+  { at: onWall(35, -47), radius: 3.2, role: "gate tower" },
+  { at: onWall(37, 39), radius: 3.2, role: "gate tower" },
 ];
 
 export function perimeter(poly) {

@@ -28,8 +28,42 @@ function finish(canvas, repeat) {
   return tex;
 }
 
-const RUST = ["#6f5a46", "#7d6750", "#5c4c3d", "#8f7c63", "#4f463c", "#9a7a55"];
 const BLOOM = ["#7a5a44", "#5f5448", "#8d7a63", "#4a3f35", "#a08466"];
+
+/**
+ * Chain-link mesh: open diamonds on a transparent canvas, so a fence panel
+ * shows the yard through the holes instead of a grey wall.
+ */
+export function chainlinkTexture() {
+  const [canvas, g] = surface(128);
+  g.clearRect(0, 0, 128, 128);
+  g.strokeStyle = "rgba(196, 201, 197, 0.95)";
+  g.lineWidth = 1.7;
+  for (let i = -128; i <= 256; i += 20) {
+    g.beginPath();
+    g.moveTo(i, 0);
+    g.lineTo(i + 128, 128);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(i, 128);
+    g.lineTo(i + 128, 0);
+    g.stroke();
+  }
+  // a little rust where the wire has stood in the weather
+  g.globalAlpha = 0.5;
+  g.strokeStyle = "#8a6446";
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 26; i++) {
+    const x = (i * 37) % 128;
+    const y = (i * 61) % 128;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + 22, y + 22);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  return finish(canvas);
+}
 
 /** Scrap metal: painted sheet gone patchy, pitted, streaked with rust. */
 export function metalTexture(seed = 7) {
@@ -98,65 +132,6 @@ export function metalTexture(seed = 7) {
   }
 
   return finish(canvas, 1);
-}
-
-/**
- * Yard dirt. Deliberately low contrast: the plane is hundreds of metres wide
- * and repeated, so big blotches or heavy tyre marks read as a quilt.
- */
-export function dirtTexture(seed = 3, repeat = 1, wet = false) {
-  const rnd = seeded(seed);
-  const [canvas, g] = surface(1024);
-  const S = 1024;
-
-  g.fillStyle = wet ? "#6d6152" : "#877963";
-  g.fillRect(0, 0, S, S);
-
-  const tones = ["#7e7159", "#8f8168", "#796c55", "#948770", "#726652"];
-
-  for (let i = 0; i < 280; i++) {
-    const x = rnd() * S;
-    const y = rnd() * S;
-    const r = 40 + rnd() * 190;
-    const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, tones[i % tones.length]);
-    grd.addColorStop(1, "rgba(0,0,0,0)");
-    g.globalAlpha = 0.05 + rnd() * 0.07;
-    g.fillStyle = grd;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.globalAlpha = 1;
-
-  // a few oil soaks, small and soft
-  for (let i = 0; i < 7; i++) {
-    const x = rnd() * S;
-    const y = rnd() * S;
-    const r = 12 + rnd() * 32;
-    const grd = g.createRadialGradient(x, y, 0, x, y, r);
-    grd.addColorStop(0, "rgba(32, 27, 22, 0.3)");
-    grd.addColorStop(0.7, "rgba(40, 34, 27, 0.12)");
-    grd.addColorStop(1, "rgba(0,0,0,0)");
-    g.fillStyle = grd;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-
-  // gravel: fine, low contrast grit
-  for (let i = 0; i < 15000; i++) {
-    const x = rnd() * S;
-    const y = rnd() * S;
-    const r = 0.35 + rnd() * 1.4;
-    const v = 100 + Math.floor(rnd() * 55);
-    g.fillStyle = `rgba(${v + 12}, ${v + 4}, ${v - 12}, ${0.06 + rnd() * 0.18})`;
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-  }
-
-  return finish(canvas, repeat);
 }
 
 /**

@@ -41,18 +41,21 @@ const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerH
 
 const centre = POLY.reduce((acc, p) => acc.add(p), new THREE.Vector2()).multiplyScalar(1 / POLY.length);
 
-// Stand off the west-south-west face: that stretch points into the low sun, so
-// the whole five-course car wall reads lit instead of in its own shadow. The
-// war variant instead frames the north gate, where a flamethrower is firing.
-const anchorAt = WAR ? new THREE.Vector2(6, -52) : new THREE.Vector2(-48, 32);
+// Stand off the South Gate: that face points into the low sun, so the whole car
+// wall reads lit instead of in its own shadow. The war variant instead frames
+// the North Gate, where a flamethrower is firing. Both anchors are gates, so a
+// change to the plan keeps the framing.
+const mainGate = GATES.find((g) => g.main);
+const southGate = GATES.find((g) => g.name === "South Gate");
+const anchorAt = WAR ? mainGate.at.clone() : southGate.at.clone();
 const anchor = closestOnPath(POLY, anchorAt);
 const out = outwardNormal(anchor.point, anchor.dir, POLY);
 // the war variant pulls further back and climbs, so the wall face, the gun
 // trucks in the gateway and the flamethrower jet all sit in the frame
 const faceStand = WAR ? 42 : 30;
-const faceLift = WAR ? 13.5 : 5.0;
-const faceSide = WAR ? 9 : 12;
-const faceAim = WAR ? 2.6 : 3.4;
+const faceLift = WAR ? 13.5 : 4.2;
+const faceSide = WAR ? 9 : 13;
+const faceAim = WAR ? 2.6 : 4.6;
 const facePos = new THREE.Vector3(
   anchor.point.x + out.x * faceStand + anchor.dir.x * faceSide,
   WALL_BASE + faceLift,
@@ -75,7 +78,11 @@ const VIEWS = {
   "3d": {
     // the war variant steps in a little, so the trucks and cranes carry, and
     // looks a touch north-west so the prow clears the HUD panel
-    pos: new THREE.Vector3(centre.x + (WAR ? 84 : 104), WAR ? 62 : 74, centre.y + (WAR ? 104 : 128)),
+    pos: new THREE.Vector3(
+      centre.x + (WAR ? 104 : 112),
+      WAR ? 110 : 118,
+      centre.y + (WAR ? 126 : 136),
+    ),
     target: new THREE.Vector3(centre.x + (WAR ? -4 : 0), 2, centre.y + (WAR ? -4 : 0)),
   },
   wall: {
@@ -84,8 +91,9 @@ const VIEWS = {
   },
   plan: {
     // far up with a long lens, so the circuit reads flat like the drawn map
-    pos: new THREE.Vector3(centre.x - 4, 640, centre.y + 4),
-    target: new THREE.Vector3(centre.x - 4, 0, centre.y),
+    // aimed a little north of centre, so the circuit clears the HUD panel
+    pos: new THREE.Vector3(centre.x, 640, centre.y),
+    target: new THREE.Vector3(centre.x, 0, centre.y),
   },
 };
 
@@ -127,8 +135,8 @@ if (WAR) {
   document.getElementById("title").textContent = "Guns on the ramparts";
   document.getElementById("blurb").textContent =
     "The same circuit, garrisoned: a .50 cal on every bastion, armoured box trucks " +
-    "parked as a laager and on the approaches, flamethrowers firing across the north " +
-    "gate and the old bridge, and cranes still working the yard.";
+    "in a motor pool on the works apron and on the approaches, flamethrowers firing " +
+    "across the north gate and the old bridge, and cranes still working the yard.";
   const ordnance = document.getElementById("ordnance");
   ordnance.hidden = false;
   document.getElementById("guns").textContent = String(war.guns);
@@ -159,6 +167,9 @@ function setView(name) {
   scene.fog.near = near;
   scene.fog.far = far;
   camera.fov = name === "plan" ? 17 : 42;
+  // straight down, the camera's up vector decides which way the plan faces:
+  // pin it to north-up so every still and every visit shows the same plan
+  camera.up.set(0, name === "plan" ? 0 : 1, name === "plan" ? -1 : 0);
   camera.updateProjectionMatrix();
   Object.entries(buttons).forEach(([key, el]) => el.classList.toggle("active", key === name));
 }

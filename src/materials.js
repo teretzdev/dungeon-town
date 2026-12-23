@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { metalTexture, dirtTexture, gritTexture } from "./textures.js";
+import { metalTexture, gritTexture, chainlinkTexture } from "./textures.js";
 
 export function makeMaterials() {
   return {
@@ -28,6 +28,13 @@ export function makeMaterials() {
       color: 0x7b715e,
       roughness: 0.92,
       metalness: 0.06,
+    }),
+    // compacted hard standing: the muster yard, the ring road and the gate spurs
+    track: new THREE.MeshStandardMaterial({
+      map: gritTexture(67, 0.5),
+      color: 0x474138,
+      roughness: 0.96,
+      metalness: 0.03,
     }),
     scrap: new THREE.MeshStandardMaterial({
       color: 0x50463a,
@@ -59,6 +66,22 @@ export function makeMaterials() {
       metalness: 0.62,
       roughness: 0.55,
     }),
+    // bunkers, barrier blocks and fence kerbs
+    concrete: new THREE.MeshStandardMaterial({
+      map: gritTexture(97, 0.7),
+      color: 0x86816f,
+      roughness: 0.94,
+      metalness: 0.03,
+    }),
+    // chain-link panels: the map is open mesh, so the yard shows through
+    chainlink: new THREE.MeshStandardMaterial({
+      map: chainlinkTexture(),
+      color: 0x8b928e,
+      metalness: 0.45,
+      roughness: 0.7,
+      alphaTest: 0.5,
+      side: THREE.DoubleSide,
+    }),
     // moat banks and the spoil mounds
     dirt: new THREE.MeshStandardMaterial({
       map: gritTexture(71),
@@ -81,8 +104,8 @@ export function makeMaterials() {
       metalness: 0.38,
       roughness: 0.66,
     }),
-    // flamethrower jets and pilot flames: unlit colour so they glow in any viewer
-    // unlit and additive, so a jet reads as light rather than as a painted cone
+    // flamethrower jets and pilot flames: unlit and additive, so a jet reads as
+    // light rather than as a painted cone
     flame: new THREE.MeshBasicMaterial({
       color: 0x832f05,
       blending: THREE.AdditiveBlending,

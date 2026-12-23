@@ -2,11 +2,10 @@ import * as THREE from "three";
 import { seeded } from "./textures.js";
 import { BALE_H } from "./carBale.js";
 import { closestOnPath, outwardNormal, pathAt, perimeter } from "./mapWall.js";
-import { pickInside } from "./props.js";
+import { LAAGER, SPARE_FLAMERS, WAR_CRANE_SPOTS } from "./yard.js";
 import { box, tube, strut, addMerged } from "./parts.js";
 import { truckParts, addCrane } from "./stronghold.js";
 
-const TAU = Math.PI * 2;
 const COURSE = BALE_H * 0.94;
 
 /* -------------------------------------------------------------- .50 cal MG */
@@ -128,18 +127,18 @@ export function buildWarTrucks(scene, mats, poly, gates, baseY) {
   let trucks = 0;
   let guns = 0;
 
-  // a line of gun trucks parked nose-to-tail with their backs to the west face
-  const park = closestOnPath(poly, new THREE.Vector2(-6, 6));
-  const inward = outwardNormal(park.point, park.dir).multiplyScalar(-1);
-  const along = new THREE.Vector2(park.dir.x, park.dir.y);
+  // the motor pool: two rows of two trucks nose to nose on the works apron,
+  // facing the muster yard, so the motor pool reads as a park and not a jam
+  const pool = LAAGER;
+  const tan = new THREE.Vector2(Math.cos(pool.yaw), -Math.sin(pool.yaw));
+  const rad = new THREE.Vector2(tan.y, -tan.x);
   for (let i = 0; i < 4; i++) {
+    const row = i < 2 ? -1 : 1; // first pair nose in, second pair nose out
+    const side = (i % 2) - 0.5;
     const grp = new THREE.Group();
-    const at = park.point
-      .clone()
-      .addScaledVector(inward, 13.5)
-      .addScaledVector(along, (i - 1.5) * 8.4);
+    const at = pool.at.clone().addScaledVector(rad, row * 4.0).addScaledVector(tan, side * 5.6);
     grp.position.set(at.x, baseY, at.y);
-    grp.rotation.y = Math.atan2(-inward.y, inward.x) + (rnd() - 0.5) * 0.1;
+    grp.rotation.y = pool.yaw + (row > 0 ? Math.PI : 0) + (rnd() - 0.5) * 0.05;
     grp.name = "gun truck";
     addBoxTruck(grp, mats, { rnd });
     scene.add(grp);
@@ -337,13 +336,11 @@ export function buildFlamers(scene, mats, poly, gates, baseY, motion) {
     addMerged(grp, kit, mats.scrap, "fuel dump");
   }
 
-  // two more under tarps in the yard, ready to be hitched up
-  for (let i = 0; i < 2; i++) {
-    const at = pickInside(poly, rnd, 12);
-    if (!at) continue;
+  // two more under tarps in the stores, ready to be hitched up
+  for (const at of SPARE_FLAMERS) {
     const grp = new THREE.Group();
     grp.position.set(at.x, baseY, at.y);
-    grp.rotation.y = rnd() * TAU;
+    grp.rotation.y = Math.atan2(-(0 - at.y), 0 - at.x) + 0.35;
     grp.name = "spare flamethrower";
     addFlamer(grp, mats, { firing: false });
     scene.add(grp);
@@ -357,23 +354,21 @@ export function buildFlamers(scene, mats, poly, gates, baseY, motion) {
 export function buildWarCranes(scene, field, mats, poly, baseY, motion) {
   const rnd = seeded(6067);
   let cranes = 0;
-  for (let i = 0; i < 3; i++) {
-    const at = pickInside(poly, rnd, 14);
-    if (!at) continue;
+  WAR_CRANE_SPOTS.forEach((spot, i) => {
     const grp = new THREE.Group();
-    grp.position.set(at.x, baseY, at.y);
-    grp.rotation.y = rnd() * TAU;
+    grp.position.set(spot.at.x, baseY, spot.at.y);
+    grp.rotation.y = spot.yaw + (rnd() - 0.5) * 0.05;
     grp.name = "work crane";
 
     const rig = addCrane(grp, mats, {
-      id: `work-crane-${i}`,
+      id: spot.id,
       load: i === 1 ? "ball" : "crate",
       lift: rnd(),
     });
     scene.add(grp);
     cranes += 1;
     motion?.addCrane(rig, 0.7 + i * 1.9);
-  }
+  });
   return cranes;
 }
 

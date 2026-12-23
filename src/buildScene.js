@@ -2,10 +2,20 @@ import * as THREE from "three";
 import { POLY, GATES, TOWERS, buildRampart, WALL_BASE } from "./mapWall.js";
 import { BaleField } from "./carBale.js";
 import { buildGround, buildInterior } from "./props.js";
-import { buildMoat, buildBridges, buildGatehouses, buildCranes, buildWatchtowers, buildMounds } from "./stronghold.js";
+import {
+  buildMoat,
+  buildBridges,
+  buildGatehouses,
+  buildCranes,
+  buildWatchtowers,
+  buildMounds,
+  buildWorkshop,
+} from "./stronghold.js";
 import { buildWarMachines } from "./warMachines.js";
+import { buildDressing } from "./dressing.js";
 import { makeMaterials } from "./materials.js";
 import { Motion } from "./motion.js";
+import { buildYardFloor } from "./yard.js";
 
 /**
  * The whole salvage stronghold as one group: moat and banks, the raised pad,
@@ -26,14 +36,17 @@ export function buildSite({ groundSize = 2400, variant = "base" } = {}) {
   const motion = new Motion();
 
   buildGround(root, mats, POLY, { size: groundSize, baseY: WALL_BASE });
+  buildYardFloor(root, mats, WALL_BASE);
   buildMoat(root, mats, POLY, WALL_BASE);
   buildBridges(root, mats, GATES, POLY, WALL_BASE);
   buildRampart(root, field, POLY, GATES, TOWERS, mats, { baseY: WALL_BASE });
   buildGatehouses(root, mats, GATES, POLY, WALL_BASE);
-  buildMounds(root, field, mats, POLY, WALL_BASE);
-  buildCranes(root, field, mats, POLY, WALL_BASE, motion);
-  buildWatchtowers(root, mats, POLY, WALL_BASE);
-  buildInterior(root, field, POLY, GATES, mats, { baseY: WALL_BASE });
+  buildMounds(root, field, mats, WALL_BASE);
+  buildCranes(root, field, mats, WALL_BASE, motion);
+  buildWatchtowers(root, mats, WALL_BASE);
+  buildWorkshop(root, mats, WALL_BASE);
+  buildInterior(root, field, mats, { baseY: WALL_BASE });
+  buildDressing(root, mats, WALL_BASE);
 
   let war = null;
   if (variant === "war") {

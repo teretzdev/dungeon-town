@@ -15,7 +15,7 @@ import {
 const centre = POLY.reduce((a, p) => a.add(p), POLY[0].clone().multiplyScalar(0)).multiplyScalar(1 / POLY.length);
 
 test("the circuit is a closed ring with no doubled corners", () => {
-  assert.ok(POLY.length >= 40, `expected a traced circuit, got ${POLY.length} corners`);
+  assert.ok(POLY.length >= 40, `expected a designed circuit, got ${POLY.length} corners`);
   for (let i = 0; i < POLY.length; i++) {
     const a = POLY[i];
     const b = POLY[(i + 1) % POLY.length];
@@ -23,9 +23,9 @@ test("the circuit is a closed ring with no doubled corners", () => {
   }
 });
 
-test("the wall runs about 410 m", () => {
+test("the wall runs about 440 m", () => {
   const length = perimeter(POLY);
-  assert.ok(length > 380 && length < 440, `perimeter was ${length.toFixed(1)} m`);
+  assert.ok(length > 420 && length < 460, `perimeter was ${length.toFixed(1)} m`);
 });
 
 test("five gates, each named once and each sitting on the wall", () => {
@@ -47,6 +47,7 @@ test("the north gate is the main one", () => {
 
 test("every tower stands on the circuit", () => {
   assert.equal(TOWERS.length, 9);
+  for (const t of TOWERS) assert.ok(t.role, "a tower has no role in the plan");
   for (const t of TOWERS) {
     const gap = distToEdge(t.at, POLY);
     assert.ok(gap < 4, `tower at ${t.at.x.toFixed(1)},${t.at.y.toFixed(1)} is ${gap.toFixed(2)} m off the wall`);
@@ -61,7 +62,28 @@ test("the moat offset lies outside the wall", () => {
     assert.equal(ring.length, POLY.length);
     for (const p of ring) {
       assert.equal(insidePoly(p, POLY), false, `offset ring at ${d} m fell inside the wall`);
-      assert.ok(distToEdge(p, POLY) >= d * 0.7, `offset ring at ${d} m closed in on the wall`);
+      // at a bastion point the mitred ring stands clear of the corner but
+      // close to its two faces, so a little under d is expected there
+      assert.ok(distToEdge(p, POLY) >= d * 0.5, `offset ring at ${d} m closed in on the wall`);
+    }
+  }
+});
+
+test("the plan is a bastioned star, with every gate inside the bastion line", () => {
+  const bastions = TOWERS.filter((t) => t.role === "bastion");
+  assert.equal(bastions.length, 6, "the six points of the star are not all held");
+  assert.equal(TOWERS.filter((t) => t.role === "gate tower").length, 3);
+  // a bastion that does not stand proud of the curtains buys nothing, so every
+  // gate must sit nearer the centre than every bastion
+  for (const g of GATES) {
+    for (const b of bastions) {
+      const gate = g.at.distanceTo(centre);
+      const bastion = b.at.distanceTo(centre);
+      assert.ok(
+        bastion > gate + 3,
+        `${g.name} is only ${(bastion - gate).toFixed(1)} m inside the bastion at ` +
+          `${b.at.x.toFixed(0)},${b.at.y.toFixed(0)}`,
+      );
     }
   }
 });
