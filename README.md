@@ -126,10 +126,11 @@ misbehaves from a local file:
 
     cd files && python3 -m http.server 3000
 
-The same gallery is public at https://dungeon-town-galleries-9p311o-preview.freebuff.site
+The same gallery is public at https://dungeon-town-galleries-9p311o.freebuff.site
 (the index page, both courts, the 3D viewer and the downloads). It is a Freebuff
 site: the deploy manifest is `site/manifest.json`, the site id is in
 `site/site-id.txt`, and `site/assets` holds links to the files the pages use.
+The preview build is at https://dungeon-town-galleries-9p311o-preview.freebuff.site.
 
 ## Conventions
 
