@@ -1,0 +1,351 @@
+{
+  "info": {
+    "ac": 12,
+    "hp": 24,
+    "hitDamage": 8
+  },
+  "morale": {
+    "dc": 13,
+    "wisSaveBonus": 1,
+    "panicSeconds": 60,
+    "turnSeconds": 6,
+    "senseRange": 18
+  },
+  "miss": {
+    "hp": 24,
+    "hits": 0,
+    "swings": 1,
+    "broken": false,
+    "tilt": 0,
+    "tiltY": 0,
+    "note": "Attack 5 against AC 12: miss. The warden head takes no damage and no klown reacts.",
+    "quest": "Key 0/1 · Klown Gate locked",
+    "panicked": 0,
+    "modes": [
+      null
+    ],
+    "pos": [
+      [
+        -21.4,
+        39.8
+      ],
+      [
+        -15.6,
+        39.8
+      ],
+      [
+        -21.5,
+        44.2
+      ],
+      [
+        -15.5,
+        44.3
+      ],
+      [
+        -18.5,
+        42.2
+      ],
+      [
+        -15.9,
+        47
+      ]
+    ]
+  },
+  "hit1": {
+    "hp": 16,
+    "hits": 1,
+    "swings": 2,
+    "broken": false,
+    "tilt": 0.2,
+    "tiltY": 0,
+    "note": "Attack 12 against AC 12: warden head hit (16/24 hp). 6 of 6 klowns fail the DC 13 Wisdom save and panic for 1 minute.",
+    "quest": "Key 0/1 · Klown Gate locked · Warden hurt (16/24)",
+    "panicked": 6,
+    "modes": [
+      "exit"
+    ],
+    "pos": [
+      [
+        -20.6,
+        40.45
+      ],
+      [
+        -15.39,
+        40.81
+      ],
+      [
+        -20.65,
+        44.78
+      ],
+      [
+        -14.81,
+        45.06
+      ],
+      [
+        -17.7,
+        42.84
+      ],
+      [
+        -16.37,
+        47.78
+      ]
+    ]
+  },
+  "hit1Later": {
+    "hp": 16,
+    "hits": 1,
+    "swings": 2,
+    "broken": false,
+    "tilt": 0.22,
+    "tiltY": 0,
+    "note": "Attack 12 against AC 12: warden head hit (16/24 hp). 6 of 6 klowns fail the DC 13 Wisdom save and panic for 1 minute.",
+    "quest": "Key 0/1 · Klown Gate locked · Warden hurt (16/24)",
+    "panicked": 6,
+    "modes": [
+      "exit"
+    ],
+    "pos": [
+      [
+        -17.95,
+        42.61
+      ],
+      [
+        -14.68,
+        44.16
+      ],
+      [
+        -17.82,
+        46.7
+      ],
+      [
+        -12.09,
+        45.49
+      ],
+      [
+        -15.03,
+        44.99
+      ],
+      [
+        -16.49,
+        49.76
+      ]
+    ]
+  },
+  "noExit": {
+    "hp": 16,
+    "hits": 1,
+    "swings": 2,
+    "broken": false,
+    "tilt": 0.22,
+    "tiltY": 0,
+    "note": "Attack 12 against AC 12: warden head hit (16/24 hp). 6 of 6 klowns fail the DC 13 Wisdom save and panic for 1 minute.",
+    "quest": "Key 0/1 · Klown Gate locked · Warden hurt (16/24)",
+    "panicked": 6,
+    "modes": [
+      "attack"
+    ],
+    "pos": [
+      [
+        -17.16,
+        43.66
+      ],
+      [
+        -16.4,
+        43.93
+      ],
+      [
+        -17.77,
+        45.19
+      ],
+      [
+        -15.53,
+        44.15
+      ],
+      [
+        -15.99,
+        44.04
+      ],
+      [
+        -17.54,
+        46.22
+      ]
+    ]
+  },
+  "noExitDist": [
+    1.5,
+    2.3,
+    2.3,
+    3.2,
+    2.7,
+    3.4
+  ],
+  "noExitDistLater": [
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5,
+    1.5
+  ],
+  "repeatSave": {
+    "hp": 16,
+    "hits": 1,
+    "swings": 2,
+    "broken": false,
+    "tilt": 0.22,
+    "tiltY": 0,
+    "note": "Attack 12 against AC 12: warden head hit (16/24 hp). 6 of 6 klowns fail the DC 13 Wisdom save and panic for 1 minute.",
+    "quest": "Key 0/1 · Klown Gate locked · Warden hurt (16/24)",
+    "panicked": 0,
+    "modes": [
+      null
+    ],
+    "pos": [
+      [
+        -15.44,
+        44.85
+      ],
+      [
+        -15.44,
+        44.8
+      ],
+      [
+        -16.51,
+        45.65
+      ],
+      [
+        -15.43,
+        44.76
+      ],
+      [
+        -15.44,
+        44.78
+      ],
+      [
+        -16.55,
+        45.64
+      ]
+    ]
+  },
+  "hit2": {
+    "hp": 8,
+    "hits": 2,
+    "swings": 3,
+    "broken": false,
+    "tilt": 0.43,
+    "tiltY": 0,
+    "note": "Attack 12 against AC 12: warden head hit (8/24 hp). 0 of 6 klowns fail the DC 13 Wisdom save and panic for 1 minute.",
+    "quest": "Key 0/1 · Klown Gate locked · Warden hurt (8/24)",
+    "panicked": 0,
+    "modes": [
+      null
+    ],
+    "pos": [
+      [
+        -15.44,
+        44.85
+      ],
+      [
+        -15.44,
+        44.8
+      ],
+      [
+        -16.51,
+        45.65
+      ],
+      [
+        -15.43,
+        44.76
+      ],
+      [
+        -15.44,
+        44.78
+      ],
+      [
+        -16.55,
+        45.64
+      ]
+    ]
+  },
+  "hit3": {
+    "hp": 0,
+    "hits": 3,
+    "swings": 4,
+    "broken": true,
+    "tilt": 1.14,
+    "tiltY": -0.57,
+    "note": "Attack 12 against AC 12: Warden head broken! 6 of 6 klowns fail the DC 13 Wisdom save and panic for 1 minute.",
+    "quest": "Key 0/1 · Klown Gate locked · Warden broken",
+    "panicked": 6,
+    "modes": [
+      "exit"
+    ],
+    "pos": [
+      [
+        -13.85,
+        45.41
+      ],
+      [
+        -13.88,
+        45.42
+      ],
+      [
+        -16.5,
+        47.39
+      ],
+      [
+        -13.88,
+        45.41
+      ],
+      [
+        -13.88,
+        45.41
+      ],
+      [
+        -16.51,
+        47.38
+      ]
+    ]
+  },
+  "hit4": {
+    "hp": 0,
+    "hits": 3,
+    "swings": 4,
+    "broken": true,
+    "tilt": 1.15,
+    "tiltY": -0.57,
+    "note": "The warden head is already broken.",
+    "quest": "Key 0/1 · Klown Gate locked · Warden broken",
+    "panicked": 6,
+    "modes": [
+      "exit"
+    ],
+    "pos": [
+      [
+        -12.29,
+        45.48
+      ],
+      [
+        -12.32,
+        45.48
+      ],
+      [
+        -16.5,
+        48.95
+      ],
+      [
+        -12.32,
+        45.48
+      ],
+      [
+        -12.32,
+        45.48
+      ],
+      [
+        -16.5,
+        48.94
+      ]
+    ]
+  },
+  "logs": []
+}

@@ -1,0 +1,20 @@
+worldsmith.io/generator/content/session
+A five-scene session set in Riverwatch Scrapring, a walled junkyard turned neon blacklight carnival. The party enters the north gate and must earn the big-top key, cross the park, answer the Klownlock Gate riddle and face the Killer Klowns in the Klown Keep. Use these places: the Scrapring fighting bowl under the 40 m Grand Top, the helter-skelter slide that is the only way round the ring walkway, the three dark carnival tents, the Crooked House funhouse, the Showground Big Top where the oversized key turns on a crate, the Tilted Teacup Exchange shop of Mags 'Teeth' Volgrin (30 ft cracked teacup, 12 ft counter, 4 ft teaspoons), the spiked pits, the Klownlock Gate (riddle: 'I laugh without lungs, bite without hunger, and open only for the one who carries me home', answer 'The key'; a wrong answer or a bad pick trips the teeth trap and the gate sulks for a minute), the Klown Keep with six 14-17 ft Killer Klowns, and the lime warden head (AC 12, 24 hp): every hit or the breaking hit makes each klown that can see or hear it roll a DC 13 Wisdom save (+1) or panic for a minute and run for the nearest exit, repeating the save each turn. Tone: Mad Max scrap, Insane Clown Posse paint, darkly funny. For each scene give the location, the read-aloud text, the encounter or challenge, clues, and the way to the next scene. End with a climax at the warden head and a way out of the keep. Keep sizes strange on purpose.
+Riverwatch Scrapring: Big-Top Key, Small-Time Terror
+A neon-blacklight junkyard carnival where every laugh sounds like a threat
+Description
+Welcome to Riverwatch Scrapring, where junked steel has been painted in blackout neon and turned into a nightmare carnival. The north gate yawns open into a maze of scrap-baked midway lights, warped tents, and carnival music that sounds like it was recorded through a chainsaw. Somewhere inside is the oversized key that opens the path to the Keep. Find it, survive the ring, answer the Gate, and get out before the Klowns decide you’re part of the show.
+Key Details
+This five-scene session is a guided infiltration of Riverwatch Scrapring, a walled scrapyard transformed into a warped carnival of neon paint, blacklight glow, rusted rides, and vicious clown gangs. The party enters through the north gate, must earn or bargain for the oversized big-top key, cross the central park by navigating hazards and oddball commerce, solve the Klownlock Gate riddle, and finally confront the Killer Klowns in the Klown Keep. The session’s tone should stay darkly funny: absurd signage, grotesque theatrics, slapstick violence, and a constant sense that the carnival is one bad decision away from collapse. The climax centers on the lime warden head in the Keep; once it is damaged or broken, all Killer Klowns that can see or hear it risk panicking and fleeing, creating a dynamic escape scene. Keep the sizes intentionally strange, especially the oversized props, towering clowns, and cramped human-scale spaces inside giant carnival infrastructure. Balance-wise, the early scenes should reward caution, roleplay, and cleverness; the middle scenes should tax resources with traps and skirmishes; and the finale should feel dangerous but escapable once the warden head is neutralized.
+Objectives
+1. Enter Riverwatch Scrapring through the north gate and survive the first gauntlet.
+"Step right up. Keep your hands, feet, and spleen inside the ride at all times."
+2. Earn, win, or pry loose the big-top key from the Showground Big Top.
+"Only the biggest key opens the biggest joke."
+3. Cross the Scrapring park, navigating the helter-skelter slide, dark tents, funhouse, shop, and pits to reach the Klownlock Gate.
+"Shortcuts are for cowards. So are survivors."
+4. Answer the Klownlock Gate riddle and enter the Klown Keep.
+"I laugh without lungs, bite without hunger, and open only for the one who carries me home."
+5. Defeat or drive off the Killer Klowns and stop the lime warden head to escape the Keep alive.
+"Kill the grin, break the rhyme, and run like hell."
+Scenes
