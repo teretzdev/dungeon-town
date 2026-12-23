@@ -1,0 +1,319 @@
+{
+  "build": {
+    "baseY": 1.6,
+    "clicks": {
+      "tunnel": 1,
+      "tent": 3,
+      "grandtop": 1,
+      "wheel": 1,
+      "helter": 1,
+      "wall": 1,
+      "warden": 1,
+      "door": 1,
+      "pit": 5,
+      "key": 2,
+      "shop": 1
+    },
+    "klowns": [
+      {
+        "name": "killer-klown-0",
+        "h": 4.3
+      },
+      {
+        "name": "killer-klown-1",
+        "h": 4.5
+      },
+      {
+        "name": "killer-klown-2",
+        "h": 4.7
+      },
+      {
+        "name": "killer-klown-3",
+        "h": 4.9
+      },
+      {
+        "name": "killer-klown-4",
+        "h": 5.15
+      },
+      {
+        "name": "killer-klown-5",
+        "h": 4.4
+      }
+    ],
+    "shop": true,
+    "shopChildren": 16,
+    "warden": true,
+    "info": {
+      "keep": {
+        "x": -18.5,
+        "z": 43,
+        "w": 10,
+        "d": 11,
+        "wallH": 3.2
+      },
+      "gate": {
+        "id": "klown-gate",
+        "x": -18.5,
+        "z": 37.5,
+        "w": 4,
+        "h": 4.4,
+        "locked": true
+      },
+      "doors": [
+        {
+          "id": "east-door",
+          "x": -13.5,
+          "z": 45.5,
+          "w": 2.4,
+          "h": 2.8,
+          "side": "east"
+        },
+        {
+          "id": "back-door",
+          "x": -16.5,
+          "z": 48.5,
+          "w": 2.2,
+          "h": 2.6,
+          "side": "south"
+        }
+      ],
+      "key": {
+        "id": "big-top-key",
+        "x": 34.1,
+        "z": 23.2,
+        "y": 1.05
+      },
+      "teacup": {
+        "x": -42,
+        "z": 43,
+        "yaw": 2.45,
+        "groundR": 5
+      },
+      "klowns": 6,
+      "klownHeights": [
+        4.3,
+        4.5,
+        4.7,
+        4.9,
+        5.15,
+        4.4
+      ],
+      "pits": 5,
+      "coasters": 2,
+      "trains": 4,
+      "riddle": "I laugh without lungs, bite without hunger, and open only for the one who carries me home.",
+      "answer": "The key"
+    }
+  },
+  "shopClick": "The Tilted Teacup Exchange. Mags 'Teeth' Volgrin sells blacklight paint, key blanks, klown masks, canned heat and pit spikes.",
+  "riddleOpen": {
+    "hasKey": false,
+    "unlocked": false,
+    "open": false,
+    "attempts": 0,
+    "warden": false,
+    "gate": "locked",
+    "note": "The Klownlock Gate asks a riddle.",
+    "quest": "Key 0/1 · Klown Gate locked",
+    "puzzleOpen": true,
+    "puzzleStatus": "The padlock wears a riddle round its shackle. You do not carry the oversized key yet.",
+    "lockVisible": true,
+    "stashVisible": false,
+    "teethVisible": false,
+    "keyVisible": true
+  },
+  "wrong": {
+    "hasKey": false,
+    "unlocked": false,
+    "open": false,
+    "attempts": 1,
+    "warden": false,
+    "gate": "sulking",
+    "note": "Wrong answer! The teeth trap snaps shut. The gate bites, honks and sulks for a minute.",
+    "quest": "Key 0/1 · Klown Gate locked (sulking)",
+    "puzzleOpen": true,
+    "puzzleStatus": "Wrong answer! The teeth trap snaps shut. The gate bites, honks and sulks for a minute.",
+    "lockVisible": true,
+    "stashVisible": false,
+    "teethVisible": false,
+    "keyVisible": true
+  },
+  "answerNoKey": {
+    "hasKey": false,
+    "unlocked": false,
+    "open": false,
+    "attempts": 1,
+    "warden": false,
+    "gate": "locked",
+    "note": "The lock laughs: 'You know my name, but you do not carry me home.' Find the key under the big top.",
+    "quest": "Key 0/1 · Klown Gate locked",
+    "puzzleOpen": true,
+    "puzzleStatus": "The lock laughs: 'You know my name, but you do not carry me home.' Find the key under the big top.",
+    "lockVisible": true,
+    "stashVisible": false,
+    "teethVisible": false,
+    "keyVisible": true
+  },
+  "pick": {
+    "hasKey": false,
+    "unlocked": false,
+    "open": false,
+    "attempts": 2,
+    "warden": false,
+    "gate": "sulking",
+    "note": "The lock bites down! Teeth trap: 2d6 piercing, DC 14 Dexterity save or be pushed 5 feet back. The gate sulks for a minute.",
+    "quest": "Key 0/1 · Klown Gate locked (sulking)",
+    "puzzleOpen": true,
+    "puzzleStatus": "The lock bites down! Teeth trap: 2d6 piercing, DC 14 Dexterity save or be pushed 5 feet back. The gate sulks for a minute.",
+    "lockVisible": true,
+    "stashVisible": false,
+    "teethVisible": false,
+    "keyVisible": true
+  },
+  "keyClick": {
+    "hasKey": true,
+    "unlocked": false,
+    "open": false,
+    "attempts": 2,
+    "warden": false,
+    "gate": "locked",
+    "note": "Key taken. Take it to the Klown Gate and answer the riddle.",
+    "quest": "Key 1/1 · Klown Gate locked",
+    "puzzleOpen": true,
+    "puzzleStatus": "The lock bites down! Teeth trap: 2d6 piercing, DC 14 Dexterity save or be pushed 5 feet back. The gate sulks for a minute.",
+    "lockVisible": true,
+    "stashVisible": false,
+    "teethVisible": false,
+    "keyVisible": false
+  },
+  "unlocked": {
+    "hasKey": true,
+    "unlocked": true,
+    "open": true,
+    "attempts": 2,
+    "warden": false,
+    "gate": "open",
+    "note": "The key turns. The Klown Gate swings open, and a neon stash lies in the threshold: junk jewellery, bottled fuel and a sealed ticket tin (300 gp).",
+    "quest": "Key 1/1 · Klown Gate open",
+    "puzzleOpen": false,
+    "puzzleStatus": "You carry the oversized key. The padlock wears a riddle round its shackle.",
+    "lockVisible": false,
+    "stashVisible": true,
+    "teethVisible": false,
+    "keyVisible": false
+  },
+  "sealed": {
+    "hasKey": true,
+    "unlocked": true,
+    "open": false,
+    "attempts": 2,
+    "warden": false,
+    "gate": "sealed",
+    "note": "The hidden mechanism! The leaves snap shut, teeth bar the gate and the klown faces honk. Sealed for 10 minutes.",
+    "quest": "Key 1/1 · Klown Gate sealed",
+    "puzzleOpen": false,
+    "puzzleStatus": "You carry the oversized key. The padlock wears a riddle round its shackle.",
+    "lockVisible": false,
+    "stashVisible": true,
+    "teethVisible": true,
+    "keyVisible": false
+  },
+  "resealed": {
+    "hasKey": true,
+    "unlocked": true,
+    "open": true,
+    "attempts": 2,
+    "warden": false,
+    "gate": "open",
+    "note": "The hidden mechanism! The leaves snap shut, teeth bar the gate and the klown faces honk. Sealed for 10 minutes.",
+    "quest": "Key 1/1 · Klown Gate open",
+    "puzzleOpen": false,
+    "puzzleStatus": "You carry the oversized key. The padlock wears a riddle round its shackle.",
+    "lockVisible": false,
+    "stashVisible": true,
+    "teethVisible": false,
+    "keyVisible": false
+  },
+  "klownsBefore": [
+    [
+      -21.4,
+      39.8
+    ],
+    [
+      -15.6,
+      39.8
+    ],
+    [
+      -21.5,
+      44.2
+    ],
+    [
+      -15.5,
+      44.3
+    ],
+    [
+      -18.5,
+      42.2
+    ],
+    [
+      -15.9,
+      47
+    ]
+  ],
+  "wardenPoint": {
+    "x": 514.6031352430766,
+    "y": 339.62163496949006,
+    "world": [
+      -18.5,
+      8.2,
+      45.7
+    ]
+  },
+  "wardenClick": {
+    "hasKey": true,
+    "unlocked": true,
+    "open": true,
+    "attempts": 2,
+    "warden": true,
+    "gate": "open",
+    "note": "Warden head smashed! The klowns panic and stampede for the doors.",
+    "quest": "Key 1/1 · Klown Gate open · Warden smashed",
+    "puzzleOpen": false,
+    "puzzleStatus": "You carry the oversized key. The padlock wears a riddle round its shackle.",
+    "lockVisible": false,
+    "stashVisible": true,
+    "teethVisible": false,
+    "keyVisible": false
+  },
+  "klownsAfter": [
+    [
+      -13.1,
+      45.5
+    ],
+    [
+      -12.1,
+      45.5
+    ],
+    [
+      -16.5,
+      49.8
+    ],
+    [
+      -12.1,
+      45.5
+    ],
+    [
+      -12.1,
+      45.5
+    ],
+    [
+      -16.5,
+      49.8
+    ]
+  ],
+  "wardenTilt": {
+    "rz": 1.15,
+    "y": -0.57
+  },
+  "logs": []
+}

@@ -6,5 +6,6 @@ files/vtt-tile-*.png
 files/qvtt-tile-*.png
 files/*.log
 files/preview-*.png
-
+node_modules/
+dist/
 site/

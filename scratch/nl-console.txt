@@ -1,0 +1,37 @@
+{
+  "info": {
+    "canvases": 1,
+    "markers": 10,
+    "markerKinds": [
+      "planks · planks",
+      "planks · tube · spring",
+      "planks · planks · coaster",
+      "tube · tube",
+      "spring",
+      "planks",
+      "coaster · chute · spring",
+      "tube",
+      "chute",
+      "spring"
+    ],
+    "svgLines": 9,
+    "svgLabels": [
+      "PLANKS",
+      "PLANKS",
+      "PLANKS",
+      "TUBE",
+      "TUBE",
+      "SPRING",
+      "COASTER",
+      "SPRING",
+      "CHUTE"
+    ],
+    "scenes": 5
+  },
+  "room8": {
+    "title": "The Showground Big Top"
+  },
+  "logs": [
+    "warning: THREE.Clock: This module has been deprecated. Please use THREE.Timer instead."
+  ]
+}
