@@ -100,12 +100,30 @@ export function buildShowTent(mats, { x = 0, z = 0, r, eave, peak, seed = 11, fa
       );
       if (i % 2 === 0) put(mats.steel, box(0.2, 0.4, 0.2, x + Math.cos(a) * (r + 2.6), 0.2, z + Math.sin(a) * (r + 2.6)));
     }
-    put(mats.steel, box(0.22, peak + 2.4, 0.22, x, (peak + 2.4) / 2, z));
-    // the pennant on the centre pole is its own pivot, so it flaps in the wind
+    put(mats.steel, box(0.22, peak + 0.5, 0.22, x, (peak + 0.5) / 2, z));
+    // the pennant flies from a short mast on the eave, not from the centre pole:
+    // a high flag sits behind an island's scene board, so it is hidden from the
+    // room camera. The mast stands between two guy masts, so it fouls neither
+    // rope, and its flag flies clear of the striped roof against the sky.
     {
+      const a = 0.2 + ((Math.PI * 2) / 8) * 1.5;
+      const mr = r + 0.35;
+      const mx = x + Math.cos(a) * mr;
+      const mz = z + Math.sin(a) * mr;
+      const mastTop = eave + 1.4;
+      put(mats.steel, box(0.14, mastTop - eave + 0.4, 0.14, mx, (mastTop + eave - 0.4) / 2, mz));
+      // two short braces back to the eave rim
+      for (const sd of [-1, 1]) {
+        const tx = x + Math.cos(a + sd * 0.22) * r;
+        const tz = z + Math.sin(a + sd * 0.22) * r;
+        put(mats.steel, strut(V(tx, eave - 0.1, tz), V(mx, eave + 0.55, mz), 0.06, 0.06));
+      }
+      // the pennant is its own pivot, so it flaps in the wind; it flies along
+      // the eave, so it reads full length from any side
       const flag = new THREE.Group();
       flag.name = "big-top-pennant";
-      flag.position.set(x, peak + 1.9, z);
+      flag.position.set(mx, eave + 0.9, mz);
+      flag.rotation.y = -(a + Math.PI / 2);
       const cloth = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 0.04).translate(0.95, 0, 0), mats.canvas);
       cloth.castShadow = true;
       cloth.receiveShadow = true;
