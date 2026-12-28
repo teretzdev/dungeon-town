@@ -25,6 +25,12 @@ body is modelled procedurally.
   copy per part under `generators/`, and `ATTRACTIONS.md`, the list of every
   attraction and everything going on. `npm run worldsmith` rewrites them from
   `src/worldsmith.js`.
+- `Export/` — a planning pack for the next build: game design, build plan,
+  backlog, assets, level numbers and the steps to open it in an AI game studio.
+- `handoff/` — the session record, the integration kickoff and the draft
+  approval sheet.
+- `docs/shots/` — the screenshots taken while building the park and the draft
+  level.
 
 ## Riverwatch — the Scrapring (web scene)
 
