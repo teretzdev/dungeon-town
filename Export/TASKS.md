@@ -10,7 +10,7 @@ before the build grows.
 | T1 | Settle the draft approvals | content | S | — | Every part in `handoff/draft-approval-sheet.md` has approve or hold from the user. | todo |
 | T2 | Decide how the draft level relates to the park | content | S | T1 | One written choice: second level, quest inside the park, or replacement. Written in `Export/GAME-DESIGN.md`. | todo |
 | T3 | Fix or accept the big-top pennant sightline | draft level | S | — | Room 8 camera shows the pennant, or the user accepts that it stays hidden behind the scene board. | done 2026-12-23: pennant moved to an eave mast at about 4.6 m in room 8, clear of the scene board by the ray test; not seen in a screenshot. |
-| T4 | Choose the Warden Morale save timing | content | S | — | One rule for park, session text and draft level: start of each klown turn or end of each 6 s turn. Test and `ATTRACTIONS.md` agree. | todo |
+| T4 | Choose the real-time Warden Morale timer | content | S | — | One real-time rule for park, session text and draft level: the save repeats every N seconds of play (legacy text says "each 6 s turn" or start of each klown turn). No turns. Test and `ATTRACTIONS.md` agree. | todo |
 | T5 | Verify the park page after the motion change | park | S | — | `/` opens with no console error, the Midway view is clear of the blacklight clowns, and the showground big top does not animate. Partly checked on 2026-12-23: the page loads with no console error and the HUD is right; the Midway view and the still big top were not seen, because no screenshot could be taken. | todo |
 | T6 | Gather the other project threads | repo | M | — | `handoff/threads.md` lists every "WS - ..." and "1 - ..." thread with subject, files, state and what it needs. | todo |
 | T7 | Remove the `THREE.Clock` deprecation warning | park | S | — | The console shows no `THREE.Clock` warning on `/` or `/new-level.html`. Time comes from one place. | todo |
@@ -25,8 +25,8 @@ before the build grows.
 | T16 | Save and load | draft level | M | T15 | A reload restores the quest step and the gate state. Versioned localStorage. | todo |
 | T17 | Inventory and the carried key | draft level | S | T15 | The key can be taken, carried, dropped and shown in the HUD. | todo |
 | T18 | Win and lose states | draft level | M | T15 | Reaching an exit wins. Being caught in the keep loses and resets to the gate. | todo |
-| T19 | Klown combat | park | L | T15 | Three hits break the warden head; each hit rolls the DC 13 save for klowns in sight. | todo |
-| T20 | Klown panic behaviour | park | M | T19 | A panicked klown runs to the nearest open exit for 60 s and repeats the save each turn. | todo |
+| T19 | Klown combat in real time | park | L | T15 | Real-time action, not turn-based: the player attacks the warden head with a live control and a cooldown; three hits break it; each hit rolls the DC 13 save for klowns in sight. No turns or rounds. | todo |
+| T20 | Klown panic behaviour | park | M | T19 | A panicked klown runs to the nearest open exit for 60 s and repeats the save every 6 s of play, not each turn. | todo |
 | T21 | Stealth and line of sight | park | L | T19 | Hoardings and trailers break sight; noise from the pits draws klowns. | todo |
 | T22 | Start, pause and end screens | draft level | M | T18 | A stranger can start, pause and finish without a keyboard shortcut. | todo |
 | T23 | Event audio cues | park | M | — | Gate bite, honk, head break and klaxon each have a cue. Sound stays off until a press. | todo |
@@ -36,9 +36,13 @@ before the build grows.
 | T27 | Test every new part and rule | repo | M | T19 | `npm test` covers each new part place, the combat rule and the save format. | todo |
 | T28 | Update the park and level docs | content | S | T1 | `README.md`, `worldsmith/ATTRACTIONS.md` and `Export/` match the built code. | todo |
 | T29 | Keep `scratch/` out of the game bundle | tools | S | T8 | The build and the publish package skip `scratch/`, `docs/` and `files/`. | todo |
+| T30 | Refactor turn-based rules to real-time action | content | M | — | Every rule in the new game runs on a live clock in seconds. No turns, rounds or "each 6 s turn" wording in new code or docs. AC, HP, DC and damage numbers stay as data. | todo |
 
 ## Notes
 
+- The build target is real-time action, not turn-based (user decision,
+  2026-12-28). The session text and draft code use tabletop turns; refactor
+  them to seconds on the game clock. T4, T19, T20 and T30 cover this.
 - T9 and T10 were done on 2026-12-23. The repo is public, the licence is MIT
   with the CC BY 3.0 credit for the scan head, and secret scanning plus push
   protection are on.

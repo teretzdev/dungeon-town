@@ -5,6 +5,10 @@ walk through. It is written for an agent (OhMyGame, the Hermes desktop app, or a
 coding agent) that imports this folder. Read `Export/GAME-DESIGN.md` for the
 world and `Export/AGENTS.md` for the rules before you start.
 
+The target is a real-time action game, not a turn-based one. The session text
+and the draft code use tabletop turn wording; every such rule must be
+refactored into seconds on the live game clock.
+
 ## 1. What exists and works today
 
 ### The park scene (browser, Three.js)
@@ -82,7 +86,7 @@ WorldSmith part set, and the draft level rooms, crossings and route.
 | Player character | None. The camera flies; nothing walks. | A game needs a body on the ground. |
 | Ground movement and collision | None. View buttons and rides only. | The visitor must walk the midway and cross the pit. |
 | Crossing gameplay | Crossings are camera rides. | The islands are apart on purpose: the crossing must be the challenge. |
-| Combat or conflict | Clicks on the warden head only. Klowns sway in place. | The climax needs a rule the player can lose. |
+| Combat or conflict | Clicks on the warden head only. Klowns sway in place. The source uses tabletop turn wording (AC, HP, saves, "each turn"). | The climax needs a real-time rule the player can lose. Refactor turns into action on the game clock. |
 | Stealth or timing | None. | Six 5 m klowns need a way past them that is not a straight fight. |
 | Quest state | Key count and gate state live in the HUD for one page load. | Progress must survive a reload. |
 | Save and load | None. | Same. |
@@ -152,28 +156,34 @@ the page, and find the gate still open and the quest at the same step. A wrong
 answer still trips the teeth trap for 60 s.
 
 Risk: rule drift. The session text, the park build and the draft level already
-disagree about the Warden Morale timing. Pick one rule and write it in
-`Export/GAME-DESIGN.md` before you code it.
+disagree about the Warden Morale timing. Pick one real-time rule and write it in
+`Export/GAME-DESIGN.md` before you code it: the save repeats every 6 s of play,
+not each turn.
 
 ### Phase 3 — Combat and stealth (one week)
 
-Goal: the keep is a fight or a sneak, and both can be won and lost.
+Goal: the keep is a real-time action fight or a sneak, and both can be won and
+lost. No turns and no rounds.
 
-Files to add: `src/combat.js` (attack, AC 12, 24 hp head, hit and miss),
-`src/klowns.js` (six klowns, sway, stomp, morale save, panic run to the nearest
-exit), `src/stealth.js` (line of sight, noise, cover behind hoardings),
-`src/lose.js` (caught, knocked out, reset to the gate).
+Files to add: `src/combat.js` (real-time attack with a cooldown, hit resolution
+against AC 12, 24 hp head), `src/klowns.js` (six klowns, sway, stomp, morale
+save on a timer, panic run to the nearest exit), `src/stealth.js` (line of
+sight, noise, cover behind hoardings), `src/lose.js` (caught, knocked out,
+reset to the gate).
 Files to change: `src/expansion.js` (klown state), `src/motion.js` (klown sway
 on the shared loop, unique node names).
 
-Acceptance: three hits break the lime warden head; each hit makes every klown
-that can see or hear it roll a DC 13 Wisdom save with a +1 bonus; a klown that
-fails runs for the nearest open exit for a minute. A player who walks in the
-open is caught and sent back to the gate.
+Acceptance: in live play, three hits break the lime warden head; each hit makes
+every klown that can see or hear it roll a DC 13 Wisdom save with a +1 bonus;
+a klown that fails runs for the nearest open exit for 60 s and repeats the save
+every 6 s of play. A player who walks in the open is caught and sent back to
+the gate. The fight runs on the game clock; there are no turns or turn order.
 
 Risk: motion conflicts. `Motion._channel` throws on two animated nodes that
 share a name; klowns added with the same name will crash the scene. Also watch
-frame time with six 5 m figures plus a crowd plus a 40 m tent.
+frame time with six 5 m figures plus a crowd plus a 40 m tent. Rule risk: do not
+carry the source's turn-based loop into the new code; if a rule says "turn",
+convert it to seconds before you implement it.
 
 ### Phase 4 — Polish and publish (three to five days)
 

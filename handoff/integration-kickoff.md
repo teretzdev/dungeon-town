@@ -41,6 +41,8 @@ files, state (done, open, blocked), and what it needs from the unified build.
 - Animated nodes need unique names; `Motion._channel` throws on a duplicate.
 - `src/plan.js` holds every position and size. Change it there, not in a
   builder.
+- The game is real-time action, not turn-based. Refactor tabletop turn wording
+  in the session text and draft code into seconds on the live game clock.
 - Short commit messages that say why. Push only when the user asks.
 
 ## 5. Paste this into the integration session
@@ -54,6 +56,8 @@ files, state (done, open, blocked), and what it needs from the unified build.
     Then propose one build order that adds the approved draft parts to the park
     without moving or replacing anything already built.
     Keep draft parts at draft-unapproved until I approve each one.
+    Build it as real-time action, not turn-based: refactor any tabletop turn
+    wording into seconds on the live game clock.
 
 ## 6. Checks to run before you push
 

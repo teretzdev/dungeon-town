@@ -115,7 +115,7 @@ Kinds: `plank` boards over the pit, `spring` launch pads, `slide` funhouse tube,
 | Baked clip name | `riverwatch-loop`, 12 keys a second |
 | Teeth trap sulk | 60 s |
 | Gate seal after the key opens it | 10 min |
-| Klown panic | 1 min, save repeated each 6 s turn |
+| Klown panic | 1 min, save repeated every 6 s of play (legacy text says "turn") |
 | Warden head | AC 12, 24 hp, 8 damage a hit, so it breaks on the third hit |
 | Warden Morale save | DC 13 Wisdom, +1, 18 m |
 | Klown hit roll | d20 against AC 12; 12 or more hits, natural 1 misses, natural 20 hits |
@@ -124,6 +124,11 @@ Kinds: `plank` boards over the pit, `spring` launch pads, `slide` funhouse tube,
 | Gate stash | 300 gp of neon junk |
 | Dusk fade | 1.5 s |
 | Reduced motion | jumps to the end state |
+
+Every time above is seconds on the live game clock. The session text and the
+draft code use tabletop turn wording ("each turn", "each 6 s turn"); the build
+must refactor those rules into real-time action. AC, HP, DC and damage numbers
+stay as data; turns and rounds do not.
 
 ## 9. Animated node names
 

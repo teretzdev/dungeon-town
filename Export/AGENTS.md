@@ -8,6 +8,8 @@ project and the user. They are not suggestions.
 Build one unified playable game from the park in `src/` and the approved parts
 of the WorldSmith draft level. Keep the look: a crushed-car salvage rampart
 with a blacklight carnival inside it, where the scale is wrong on purpose.
+The game is real-time action, not turn-based. The tabletop material in
+`CONTENT/` is source text; refactor its turn rules to action.
 
 ## Hard rules
 
@@ -17,21 +19,27 @@ with a blacklight carnival inside it, where the scale is wrong on purpose.
 2. **Drafts stay drafts.** A part with `status: "draft-unapproved"` is in the
    code but not approved. Keep its status until the user approves that part in
    writing. Never let a draft part become the base on your own word.
-3. **`src/plan.js` is the only place for numbers.** Every position, size and
+3. **Real-time action, not turn-based.** The game runs on a live clock in
+   seconds of play. Attacks, hits, saves, cooldowns, trap timers and panics
+   are measured in seconds, never in turns or rounds. The session text and
+   the draft code use tabletop turn wording ("each turn", "each 6 s turn");
+   refactor every such rule into continuous real-time action. Keep AC, HP, DC
+   and damage numbers as data. Do not build a turn-based loop or a turn order.
+4. **`src/plan.js` is the only place for numbers.** Every position, size and
    route lives there as plain numbers in metres. Builders read it. Do not
    hard-code a coordinate in a builder when `plan.js` can hold it.
-4. **The 24 s loop is the clock.** Every moving part turns a whole number of
+5. **The 24 s loop is the clock.** Every moving part turns a whole number of
    turns, or flaps a whole number of times, per `LOOP_SECONDS` (24 s) in
    `src/motion.js`, so the loop repeats clean. A new moving part must keep that
    true.
-5. **Motion is opt-in.** Builders that the park shares with the draft level
+6. **Motion is opt-in.** Builders that the park shares with the draft level
    take an optional `motion` argument. The park calls them with no argument, so
    the park stays still. Follow that pattern.
-6. **Animated nodes need unique names.** `Motion._channel` throws if two
+7. **Animated nodes need unique names.** `Motion._channel` throws if two
    animated nodes share a name. Give each one its own name.
-7. **No copied film art.** The tone is Mad Max scrap plus blacklight carnival
+8. **No copied film art.** The tone is Mad Max scrap plus blacklight carnival
    paint. Make the art, do not trace a film.
-8. **Short commits that say why.** Push only when the user asks.
+9. **Short commits that say why.** Push only when the user asks.
 
 ## Style rules for code and text
 

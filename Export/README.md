@@ -17,7 +17,7 @@ without reading the whole repo.
 | `ASSETS.md` | Every model, texture, render and GLB, with paths and credit. |
 | `DATA.md` | The numbers: rooms, crossings, route, plan positions. |
 | `MCP-HANDOFF.md` | How to connect OhMyGame or the Hermes desktop app and start. |
-| `CONTENT/` | Copies of the source content: attractions, parts, session text, map. |
+| `CONTENT/` | Copies of the source content: attractions, parts, session text, map. The session text uses tabletop turn wording; it is source material, not the build target. |
 
 ## Where it comes from
 
@@ -28,7 +28,7 @@ without reading the whole repo.
   `generators/`, `sessions/`, `maps/`).
 - Session record: `handoff/worldsmith-draft-rooms-session-log.md`.
 
-## The three rules that matter most
+## The rules that matter most
 
 1. Built park parts (`status: "existing"`) are finished. Do not delete, move or
    replace them.
@@ -37,6 +37,9 @@ without reading the whole repo.
    `handoff/draft-approval-sheet.md`.
 3. `src/plan.js` holds every position and size. Change numbers there, not in a
    builder.
+4. The game is real-time action, not turn-based. Refactor the tabletop turn
+   rules in the source into seconds on the live game clock. Keep AC, HP, DC
+   and damage numbers as data.
 
 ## Two ways to use this pack
 
@@ -52,9 +55,11 @@ Steps: `MCP-HANDOFF.md`, section 2.
 
 ## What this pack does not contain
 
-- No player character, no combat system, no save state. The park is a scene to
-  look at and click; the draft level is a set of rooms and crossings. See the
+- No player character, no real-time combat, no save state. The park is a scene
+  to look at and click; the draft level is a set of rooms and crossings. See the
   gap list in `BUILD-PLAN.md`.
+- No turn-based combat. The session text and draft code use tabletop turns;
+  the build must refactor them to real-time action.
 - No build of its own. It is documents plus content copies, not a runnable
   project. The runnable project is the repo root.
 - No approval for any draft part. That comes from the user.

@@ -2,6 +2,10 @@
 
 Two routes. Both end with an agent reading this folder and building.
 
+The target is real-time action, not turn-based. Tell the agent this in the
+first message. Any tabletop turn wording in the source ("each turn", "each 6 s
+turn") must be refactored into seconds on the live game clock.
+
 ## 1. OhMyGame (AI game studio)
 
 OhMyGame is an open-source studio from White Tower AI that builds browser games
@@ -44,6 +48,8 @@ opens the game in a real browser and reports screenshots and console errors.
 
     Read AGENTS.md, then GAME-DESIGN.md, then BUILD-PLAN.md in this folder.
     Build a web game with Three.js that keeps the park's look.
+    Build it as real-time action, not turn-based: refactor any turn or
+    "each 6 s turn" wording in the source into seconds on the game clock.
     Do not change any part whose status is "existing".
     Do not approve draft parts; ask me.
     Start with Phase 1 in BUILD-PLAN.md and show me the game running.
@@ -80,6 +86,8 @@ in `CONTENT/` and the paths named in `ASSETS.md`.
 
     Work in dungeon-town/Export.
     Read AGENTS.md first, then GAME-DESIGN.md, BUILD-PLAN.md, DATA.md.
+    Build it as real-time action, not turn-based: refactor any turn or
+    "each 6 s turn" wording in the source into seconds on the game clock.
     Report the phase plan back to me before you write code.
     Then do Phase 1 and show me how to run it.
 
@@ -96,7 +104,7 @@ in `CONTENT/` and the paths named in `ASSETS.md`.
 
 1. Does the draft level become a second level, or a quest area inside the park?
 2. Which draft parts are approved?
-3. Is there a player character, and does it fight?
+3. Is there a player character, and how does it fight in real-time action?
 4. Should it publish a link, or stay local?
 
 Answer those four and the agent can start Phase 1 without more input.

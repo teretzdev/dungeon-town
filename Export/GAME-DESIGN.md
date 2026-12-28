@@ -5,6 +5,12 @@ rebuilt as one playable game.
 Source of truth for every number: `src/plan.js`, `worldsmith/ATTRACTIONS.md`,
 `src/newLevel.js`. Where this doc proposes something new, it says so.
 
+Build target: **real-time action, not turn-based.** The game runs on a live
+clock, in seconds of play. The session text and the draft code borrow tabletop
+language (turns, "each 6 s turn", AC, HP, saves). Keep the AC, HP, DC and
+damage numbers as data, but refactor every turn-based rule into continuous
+real-time action. No turns, no rounds, no turn order.
+
 ---
 
 ## 1. Pitch
@@ -186,11 +192,14 @@ its type and both room numbers.
 6. Answer "The key" while carrying the key. The gate swings open and a 300 gp
    neon cache shows in the threshold. Clicking the opened gate again trips a
    hidden mechanism: it seals for 10 minutes behind barred teeth.
-7. Inside the keep, click the lime warden head. Each click rolls a d20 against
-   AC 12; a hit deals 8 damage out of 24. Each hit, and the breaking hit,
-   makes every klown within 18 m roll a DC 13 Wisdom save (+1) or panic.
+7. Inside the keep, the player attacks the lime warden head in real time. Each
+   hit rolls a d20 against AC 12 and deals 8 damage out of 24, so the third hit
+   breaks it. Each hit, and the breaking hit, makes every klown within 18 m
+   roll a DC 13 Wisdom save (+1) or panic. Today this is a single click on the
+   head; in the build it becomes a live attack with a cooldown, not a
+   turn-based action.
 8. A panicking klown runs for the nearest open exit for 60 s and repeats the
-   save each 6 s turn. Break the head and the keep breaks with it.
+   save every 6 s of play. Break the head and the keep breaks with it.
 9. Leave by the service chute, the stage door or the back door.
 
 Timers:
@@ -200,18 +209,22 @@ Timers:
 | Motion loop | 24 s | every moving part repeats whole turns or flaps |
 | Teeth trap lockout | 60 s | the gate stays shut and noisy after a bad answer |
 | Gate seal | 600 s | the gate stays barred after a second click |
-| Klown panic | 60 s | one panicked minute, save each 6 s |
+| Klown panic | 60 s | one panicked minute, save every 6 s of play |
 | Note line | 4.6 s | a HUD message fades out |
 
 Gap: the WorldSmith session repeats the Warden Morale save at the start of each
-klown turn; the park code repeats it at the end of each 6 s turn. One of the two
-must win.
+klown turn; the park code repeats it at the end of each 6 s turn. Both use
+legacy turn wording. The build is real-time action, so pick one timer in
+seconds of play (T4) and drop the turn words.
 
 ---
 
 ## 6. Player verbs and controls today
 
-These exist in the source. None of them is a player character.
+These exist in the source. None of them is a player character. Click attacks
+and click picks are placeholders: the build replaces them with real-time
+action controls (move, aim, attack with a cooldown, dodge or run). Do not copy
+a turn-based combat loop into the new game.
 
 | Input | Action |
 | --- | --- |
@@ -292,9 +305,11 @@ today. A rebuild needs a health or nerve bar, and a reason to fear the pits.
 3. Player body: first person walk, third person follow, or the current camera
    rides plus clickable points? Proposal: third person follow, because the
    scale joke reads better with a small figure next to a 12 m head.
-4. Combat: the draft has tabletop numbers (AC, HP, saves). Proposal: keep the
-   numbers as data and run them as simple click attacks with a visible roll,
-   not a full turn-based system.
+4. Combat: the draft has tabletop numbers (AC, HP, saves) and turn wording.
+   Decision: the game is real-time action, not turn-based. Keep AC, HP, DC and
+   damage as data, then refactor attacks, saves and panics into live mechanics
+   on the game clock: an attack control with a cooldown, hit feedback, and
+   saves repeated every 6 s of play. Drop turns and rounds from every rule.
 5. Failure: proposal is a nerve meter that drops with each scare and pit fall,
    refilled by the crowd and the teacup shop.
 6. Save state: key held, gate state, warden hp and the room visited flags are
