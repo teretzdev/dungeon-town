@@ -44,7 +44,7 @@ Rules kept through the session:
 
 ### 2.4 Quality pass 3 — motion for reused park models
 - `src/showground.js`: `buildShowTent(mats, { ..., face, motion })`.
-  - Pennant group `"big-top-pennant"` at `(x, peak + 1.9, z)`.
+  - Pennant group `"big-top-pennant"` at `(x, peak + 1.9, z)`. Moved on 2026-12-23 to an eave mast (section 8).
   - `motion?.addFlap(flag, { phase: 0.4, amp: 0.38, lift: 0.1, rate: 12 })`.
 - `src/expansion.js`: `buildTeacupShop(mats, klownHead, { motion } = {})`.
   - Two klown-head groups named `teacup-klown-0` and `teacup-klown-1`.
@@ -116,7 +116,7 @@ Rules kept through the session:
 
 - `src/main.js`: Midway view camera fix.
 - `src/newLevelBuild.js`: `FOCUS`, `roomViews()`, `focusRoom()` using `v.aim`, single `Motion` from `buildNewLevelGroup()`, `motion.update(clock.elapsedTime)` in `createNewLevelView()`, rooms 3/4/5/8 motion wiring, `big-top-key` spin, sign at `SX = KX + 2.1`, `SZ = KZ + 0.6` with width 3.8 and posts `SX ± 1.5`, room 4 yaw 0, room 8 `face: 0`.
-- `src/showground.js`: `buildShowTent(mats, { face, motion })`, `big-top-pennant` flap `{ phase: 0.4, amp: 0.38, lift: 0.1, rate: 12 }`.
+- `src/showground.js`: `buildShowTent(mats, { face, motion })`, `big-top-pennant` flap `{ phase: 0.4, amp: 0.38, lift: 0.1, rate: 12 }`, now on an eave mast at angle `0.2 + (TAU / 8) * 1.5`, radius `r + 0.35`, pivot at `eave + 0.9`, flag turned along the eave with `rotation.y = -(a + PI / 2)`.
 - `src/expansion.js`: `buildTeacupShop(mats, klownHead, { motion } = {})`, `teacup-klown-0/1` spin `{ turns: ±1, phase: hi * 1.6 }`.
 - `src/motion.js`: `Motion` class, `LOOP_SECONDS = 24`, `update(t)`, `addSpin`, `addFlap`, `addBob`; `_channel` throws on duplicate target node names. Unchanged.
 - `src/grandtop.js`, `src/funhouse.js`: already register motion. Unchanged.
@@ -130,15 +130,15 @@ Rules kept through the session:
 ## 5. Files added at handoff (commit "Add handoff session log and the draft-room screenshots")
 
 - `handoff/worldsmith-draft-rooms-session-log.md` — this file.
-- `shots/` — 24 screenshots (park Midway after the camera fix, grand top inside, scrapring views).
-- `scratch/` — dev probe scripts, room screenshots, frame diffs, and saved WorldSmith session text (`ws-session-1..4.txt`, `ws-session/`).
+- `docs/shots/` (moved there on 2026-12-23) — 24 screenshots (park Midway after the camera fix, grand top inside, scrapring views).
+- `scratch/` — dev probe scripts, room screenshots, frame diffs, and saved WorldSmith session text (`ws-session-1..4.txt`, `ws-session/`). It stays at the repo root because a file in it was locked during the move.
 - No files remain LOCAL ONLY.
 
 ---
 
 ## 6. Unverified points and risks
 
-- Big-top pennant is hidden behind the scene board from the room camera; it is visible only from the overview.
+- Big-top pennant was hidden behind the scene board from the room camera. Checked on 2026-12-23 from the numbers: the show tent is built at 0.9 scale, so the old pennant sat at 11.6 m; the scene board is 6.8 x 3.4 m with its centre at 13.6 m, so its lower edge is at 11.9 m, and the room camera looks down over that edge. Fixed on 2026-12-23: the flag now flies from a short mast on the eave at `eave + 0.9` (about 4.6 m in room 8, below the board edge), and the same ray test puts it in frame at the centre of the view. Not seen in a screenshot.
 - Park page was not opened after pass 3. Logic says it is unchanged because park calls pass no `motion`, but this was not seen in a browser.
 - "WS - ..." and "1 - ..." threads from other sessions were not read in this session; the next session must gather them itself.
 - GitHub secret scanning is disabled on the repo (status returned by the API). The repo is public and has no license file.
@@ -152,5 +152,33 @@ Rules kept through the session:
 - `main` before this handoff commit: `63d5bcc4331995defe1a2393ff4d78b9bff7b45d`.
 - Branch `freebuff/post-apocalyptic-arena-settlement-build`: same head.
 - Commits from this session: `4ec8575` (Midway camera), `f9a3344` (framing + motion), plus this handoff commit.
-- Main paths: `src/`, `new-level.html`, `worldsmith/`, `handoff/`, `shots/`, `scratch/`.
+- Main paths: `src/`, `new-level.html`, `worldsmith/`, `handoff/`, `docs/shots/`, `scratch/`, `Export/`.
 - Dev: `npm install`, `npm run dev` (dev server used at `http://127.0.0.1:3003/`), `npm test`, `npm run worldsmith`, `npx vite build`.
+
+---
+
+## 8. Next session: cleanup and the Export pack (2026-12-23, after the handoff)
+
+Work done on the five open points, then a planning pack for OhMyGame.
+
+- Repo gaps: added `LICENSE` (MIT, with the CC BY 3.0 note for the scanned head).
+  Turned on secret scanning and secret scanning push protection with
+  `GITHUB_UPDATE_A_REPOSITORY`; the API now reports both as `enabled`.
+- Cleanup: `git mv shots docs/shots`, so the screenshots sit under `docs/`.
+  `scratch/` could not move (a file in it was locked, `Permission denied`), so it
+  stays at the repo root and `docs/README.md` says why.
+- Checks run in a browser: `/` loads with a canvas, the 409 m wall figure, the
+  quest line `Key 0/1 · Klown Gate locked` and the draft level link. `/new-level.html`
+  loads with a canvas, 9 crossing chips and the 18-step walk. Console after the
+  last load: only the `THREE.Clock` deprecation warning. No screenshot could be
+  taken because the browser window was not drawn (minimised or covered).
+- `npm test` 38 pass, 0 fail. `npx vite build` passes with the chunk-size warning.
+- Added `handoff/integration-kickoff.md` (how the integration session starts and
+  what it must gather) and `handoff/draft-approval-sheet.md` (one row per draft
+  part and per draft room, with a decision column).
+- Added the `Export/` pack: `README.md`, `AGENTS.md`, `GAME-DESIGN.md`,
+  `BUILD-PLAN.md`, `TASKS.md`, `ASSETS.md`, `DATA.md`, `MCP-HANDOFF.md`, and
+  `CONTENT/` copies of `parts.json`, `ATTRACTIONS.md`, the session text, the map
+  PNG and both WorldSmith READMEs.
+- Draft status is unchanged: every draft part is still `draft-unapproved`.
+  Nothing is committed or pushed yet.
