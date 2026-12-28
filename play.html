@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Riverwatch Scrapring — Phase 1 walk (real-time action)</title>
+<link rel="stylesheet" href="/src/play.css" />
+</head>
+<body>
+<div id="stage" class="stage"></div>
+
+<div class="hud">
+  <div class="hud-obj" id="hudObj">Walk from the North Gate across the Ticket Plank to room 2</div>
+  <div class="hud-room" id="hudRoom">Room 1 — North Gate</div>
+  <div class="hud-note" id="hudNote" aria-live="polite"></div>
+  <div class="hud-hint">WASD / arrows move · Shift run · Space jump · on touch: left stick, Jump</div>
+</div>
+
+<div class="hud-links"><a href="/">Built park</a><a href="/new-level.html">New level draft</a></div>
+
+<div class="touch" id="touch"><div class="stick" id="stick"><div class="knob" id="knob"></div></div><button type="button" class="jump" id="jumpBtn">Jump</button></div>
+
+<script type="module" src="/src/play.js"></script>
+</body>
+</html>

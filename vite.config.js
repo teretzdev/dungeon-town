@@ -6,6 +6,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
+        play: resolve(process.cwd(), "play.html"),
         main: resolve(process.cwd(), "index.html"),
         newLevel: resolve(process.cwd(), "new-level.html"),
       },
