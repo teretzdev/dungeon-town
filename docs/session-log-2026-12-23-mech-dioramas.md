@@ -52,7 +52,7 @@ User: add `crawler_glb.py`, `walker_glb.py` and `apc_glb.py` in the same way as 
 - Each script swaps every mesh material for a flat Principled material keyed by name (palette from the scene material colors), adds emission for the lit windows and lamps, then exports with Draco compression, no cameras or lights, Y-up. The saved `.blend` files are not changed.
 - Blender runs: `blender -b files/<scene>-diorama.blend -P <scene>_glb.py` -> `crawler-diorama.glb` 2,177,612 B; `walker-diorama.glb` 1,831,548 B; `apc-diorama.glb` 2,512,372 B.
 - Checks: GLB header parse (glTF 2, all `web_` materials, `KHR_draco_mesh_compression` and `KHR_materials_emissive_strength`, no leftover procedural materials); Blender re-import gave 2028 / 1866 / 2386 mesh objects with 206,346 / 180,698 / 246,014 triangles and 28 / 25 / 22 materials. The APC source has 2 more mesh objects than the GLB; likely empty objects dropped by the exporter, not checked further.
-- The GLBs are in the repo only. The live gallery site was not redeployed.
+- The live gallery site was redeployed on 2026-12-30 with the three GLBs and a download link on each mech page; `crawler`, `walker`, `apc` and the three `.glb` URLs return 200.
 
 ## 2. Key decisions
 
