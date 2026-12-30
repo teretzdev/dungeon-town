@@ -40,7 +40,7 @@ The real code work is in `teretzdev/sable-wake`. This folder holds the standalon
 
 - Run in Unity: `ArenaSceneBuilder.Build`, then `ArenaSelfTest`, `SaveSelfTest`, `RaidLoopSelfTest`, `RaidMapSelfTest`, `ContentSelfTest`, `DataSelfTest`, `GarageSelfTest`, `UISelfTest`.
 - Check in play mode: new Garage buttons and layout, league screen open/enter/back, loadout pick and raid card bring-in, craft from a blueprint, raid button block messages, crate prompt and loot panel, exfil pad colours, TRADER sign, stall panel clicks.
-- Step 14 raid effects not wired in `RaidMission`: HP from armor, bag slots from rig, weapon in hand, brought gear leaving the stash.
+- Step 14 raid effects (wired 30 Dec, decision row 66): armor HP, rig bag slots, picked weapon in hand and brought gear leaving the stash are now in `RaidMission.Start` via `RaidBringIn.BeginRaid`; exfil returns the gear, death loses it. `RaidLoopSelfTest` passed in the dotnet 8 harness (`RAID LOOP ALL PASS`, 12 new loadout-start checks). `RaidMission` / `RaidHud` still not run in Unity.
 - Tuning (resolved 28 Dec, decision row 65): deep node fuel is now 1 fuel cell at 25% with the Uncommon part at 20%; 4 deep nodes = 504.1 scrap + 1.001 fuel (inside the 0.8-1.2 target).
 - Goblin Town has 14 candidate spots; the built `Raid.unity` has 12 bays (mission logs a warning, uses 12).
 - Open tasks: T03, T10, T24, T40 (WebGL build), T42, T50 (playtests), T51.
