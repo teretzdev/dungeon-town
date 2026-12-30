@@ -116,7 +116,9 @@ Open `files/quarry.html` for the stills and both tabletop maps.
 The town wall from the Riverwatch map rebuilt as a junkyard rampart of crushed
 cars, and the yard inside it rebuilt as a settlement round a fighting bowl:
 `index.html` at the repo root and the `src/` modules. `npm install` then
-`npm run dev`. The same scene exports to `files/riverwatch-junkyard.glb` — open
+`npm run dev`. Public: https://riverwatch-scrapring-4qsxle.freebuff.site
+(preview: https://riverwatch-scrapring-4qsxle-preview.freebuff.site).
+The same scene exports to `files/riverwatch-junkyard.glb` — open
 `/export.html` on the dev server, or call `exportSiteGlb()` from `src/exportGlb.js`.
 Both the gallery and the model viewer (`level-3d.html`, entry VI) show it.
 
@@ -559,6 +561,13 @@ The galleries are public at https://dungeon-town-galleries-9p311o.freebuff.site
 site: the deploy manifest is `site/manifest.json`, the site id is in
 `site/site-id.txt`, and `site/assets` holds links to the files the pages use.
 The preview build is at https://dungeon-town-galleries-9p311o-preview.freebuff.site.
+
+The web scene is also a public Freebuff site: build it, copy the WorldSmith
+files the draft page links to into `dist/`, then deploy `app-site/manifest.json`
+(site id in `app-site/site-id.txt`, manifest and worker in `app-site/`):
+
+    npm run build
+    cp -r worldsmith dist/worldsmith
 
 ## Conventions
 
