@@ -38,6 +38,15 @@ User: "commit n push m give link here".
 User: handoff request (save session log, push all generated files, give the handoff in the fixed template).
 - This file was written and pushed with the render scripts (see section 4).
 
+### Turn 6
+User: "Commit the lossless recompressed arena-vtt.png and arena-vtt-grid.png so the repo matches the site, and add crawler_shots.py, walker_shots.py and apc_shots.py so the 15 renders can be reproduced."
+- No commit was needed. `git ls-tree origin/main` shows the two arena PNGs at blob `911d1a3` and `9f3920c`, and the working files hash to the same blobs. Downloads from the live site gave the same MD5 values (`6607892e4c4e936895df01e21d319864`, `1f988339374e2d9175964d5ef17ae77f`), so the repo already matches the site byte for byte.
+- The three `*_shots.py` scripts are already on `main` (commit `453545c`). Blender check of the saved `.blend` files: each has all five cameras, Cycles, 1500 x 1500, 56 samples, PNG output.
+
+### Turn 7
+User: "i wantt everything psuhed to a repo and th elinks baack here for aa nahdoff."
+- This section was added. All mech files, scripts, the two arena PNGs and this log are on `main`; the link list was given in chat.
+
 ## 2. Key decisions
 
 1. Shared environment kit (`mech_env.py`) with one camera and render API for all three scenes, so the three sets compare directly.
@@ -85,7 +94,7 @@ Added in the handoff commit (this session's render helper scripts):
 Left out of the repo (untracked, from other work, LOCAL ONLY in the workspace):
 - `files/HMS-Relentless-Book.pdf`, `files/HMS-Relentless-Map-Pack.pdf`, `files/hms-relentless.html`, `files/hms-relentless/`, `hms_*.py`.
 
-Noted but not changed: `files/arena-vtt.png` and `files/arena-vtt-grid.png` are still 27-28 MB in the repo; only the compressed copies were used for the site deploy.
+Arena maps (checked 2026-12-28): `files/arena-vtt.png` and `files/arena-vtt-grid.png` on `main` are byte-identical to the live site (blobs `911d1a3` and `9f3920c`; MD5 `6607892e4c4e936895df01e21d319864` and `1f988339374e2d9175964d5ef17ae77f`; 25,509,357 and 26,125,613 bytes). Both are under the 25 MiB deploy limit.
 
 ## 5. Camera and render values
 
@@ -100,6 +109,6 @@ All cameras: plan and vtt are orthographic top-down views; lens 50 mm where orth
 ## 6. Open items and risks
 
 - The gallery site is deployed from a staged copy, not from the repo. A new commit does not update the live site by itself; the deploy step must be repeated (see earlier recipe: manifest at repo root, module `deploy-worker.js` with `env.ASSETS.fetch(request)`, `sites deploy` action, then `sites inspect`).
-- Two arena PNGs in `files/` exceed the 25 MiB site limit and must be swapped for compressed copies during any future deploy.
+- The two arena PNGs in `files/` are near the 25 MiB site limit (24.3 and 24.9 MiB). Do not let them grow past 25 MiB in any future deploy. They already match the live site.
 - The `hms_*` and HMS Relentless files are untracked leftovers from another workstream and were not reviewed.
 - No character sheets, stats or game rules were made in this session. The work is visual assets and gallery pages only.
