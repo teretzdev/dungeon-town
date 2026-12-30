@@ -1,0 +1,13 @@
+R1c section 2 complete.
+
+Edits made:
+- vite.config.js — added `play: resolve(process.cwd(), "play.html")` inside `rollupOptions.input`.
+- new-level.html — added `<a href="/play.html">Play the walk (Phase 1)</a>` as the first link inside `.nl-links`.
+- index.html — added the same link under the existing new-level link in the header.
+
+Checks (single run, `npm test && npx vite build`):
+- npm test: 38 pass, 0 fail (~555 ms).
+- npx vite build: built in 440 ms; emitted dist/index.html, dist/play.html, dist/new-level.html.
+- The >500 kB chunk warning is the known motion chunk and is expected.
+
+No commit or push, per the brief.

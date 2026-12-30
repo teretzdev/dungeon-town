@@ -131,8 +131,9 @@ npm run dev
 - Repo: https://github.com/teretzdev/dungeon-town
 - Branch: `freebuff/post-apocalyptic-arena-settlement-build`
 - Merged earlier work: PR https://github.com/teretzdev/dungeon-town/pull/1
-  (merged as `299ace1`); this session's commits `648207f` and `f6a15b2` are
-  pushed on the branch above (a new PR is needed to land them on `main`).
+  (merged as `299ace1`); this session's commits `648207f`, `f6a15b2` and
+  `655e326` are pushed on the branch above (a new PR is needed to land them on
+  `main`).
 - Export pack: `Export/README.md`, `Export/AGENTS.md`, `Export/GAME-DESIGN.md`,
   `Export/BUILD-PLAN.md`, `Export/TASKS.md`, `Export/MCP-HANDOFF.md`,
   `Export/DATA.md`, `Export/ASSETS.md`, `Export/CONTENT/`
@@ -140,8 +141,14 @@ npm run dev
 - Screenshots: `docs/shots/play-spawn.png`, `docs/shots/play-plank.png`,
   `docs/shots/play-room2.png`, `docs/shots/play-reset.png`,
   `docs/shots/play-touch.png`
-- Thoth board and T1 worktree (local, not pushed): `.thoth/BRAIN.md`,
-  `.thoth/brain.db`, `.thoth/worktrees/T1`
+- Thoth board snapshot and Hermes briefs (copied from the local `.thoth/` board):
+  `handoff/thoth-board/BRAIN.md`, `handoff/thoth-board/brain.db`,
+  `handoff/thoth-board/brief-R1.md`, `brief-R1b.md`, `brief-R1c.md`
+  (the live board and the T1 worktree stay local in `.thoth/`)
+- Helper scripts and screenshots from this session: `scratch/cdp-walk.mjs`,
+  `scratch/cdp-fall.mjs`, `scratch/cdp-probe.mjs`, `scratch/hermes-session.py`,
+  `scratch/thoth-brief.py`, `scratch/thoth-inspect.py`, `scratch/hermes-R1*.out`,
+  `scratch/play-*.png`, `scratch/park-*.png`, `scratch/nl-room8-pennant.png`
 - Previous handoff docs: `handoff/integration-kickoff.md`,
   `handoff/worldsmith-draft-rooms-session-log.md`,
   `handoff/draft-approval-sheet.md`
