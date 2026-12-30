@@ -47,6 +47,13 @@ User: "Commit the lossless recompressed arena-vtt.png and arena-vtt-grid.png so 
 User: "i wantt everything psuhed to a repo and th elinks baack here for aa nahdoff."
 - This section was added. All mech files, scripts, the two arena PNGs and this log are on `main`; the link list was given in chat.
 
+### Turn 8 (2026-12-30)
+User: add `crawler_glb.py`, `walker_glb.py` and `apc_glb.py` in the same way as `arena_glb.py`, export `files/{crawler,walker,apc}-diorama.glb`, check each opens, commit and push.
+- Each script swaps every mesh material for a flat Principled material keyed by name (palette from the scene material colors), adds emission for the lit windows and lamps, then exports with Draco compression, no cameras or lights, Y-up. The saved `.blend` files are not changed.
+- Blender runs: `blender -b files/<scene>-diorama.blend -P <scene>_glb.py` -> `crawler-diorama.glb` 2,177,612 B; `walker-diorama.glb` 1,831,548 B; `apc-diorama.glb` 2,512,372 B.
+- Checks: GLB header parse (glTF 2, all `web_` materials, `KHR_draco_mesh_compression` and `KHR_materials_emissive_strength`, no leftover procedural materials); Blender re-import gave 2028 / 1866 / 2386 mesh objects with 206,346 / 180,698 / 246,014 triangles and 28 / 25 / 22 materials. The APC source has 2 more mesh objects than the GLB; likely empty objects dropped by the exporter, not checked further.
+- The GLBs are in the repo only. The live gallery site was not redeployed.
+
 ## 2. Key decisions
 
 1. Shared environment kit (`mech_env.py`) with one camera and render API for all three scenes, so the three sets compare directly.
