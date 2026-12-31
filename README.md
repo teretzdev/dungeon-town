@@ -30,8 +30,9 @@ body is modelled procedurally.
   `src/worldsmith.js`.
 - `Export/` — a planning pack for the next build: game design, build plan,
   backlog, assets, level numbers and the steps to open it in an AI game studio.
-- `handoff/` — the session record, the integration kickoff and the draft
-  approval sheet.
+- `handoff/` — the session record, the integration kickoff, the draft
+  approval sheet and `sable-wake-handoff-2026-12-31.md` (the Sable-Wake
+  raid loadout, Moveen boot check and self-test gate handoff).
 - `docs/shots/` — the screenshots taken while building the park and the draft
   level.
 

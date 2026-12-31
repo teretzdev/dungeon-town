@@ -10,4 +10,5 @@ Working material kept with the build.
   scripts write their screenshots to `scratch/`.
 
 The planning pack for the next build is `Export/` at the repo root. The session
-record is `handoff/`.
+record and handoffs are in `handoff/`; `handoff/sable-wake-handoff-2026-12-31.md`
+is the Sable-Wake handoff for the raid loadout and Moveen self-test gate.
