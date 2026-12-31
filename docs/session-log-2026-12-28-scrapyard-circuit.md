@@ -45,3 +45,9 @@ The real code work is in `teretzdev/sable-wake`. This folder holds the standalon
 - Goblin Town has 14 candidate spots; the built `Raid.unity` has 12 bays (mission logs a warning, uses 12).
 - Open tasks: T03, T10, T24, T40 (WebGL build), T42, T50 (playtests), T51.
 - `.meta` files are not created for most new files; Unity makes them on first import.
+
+## Update 31 Dec 2026: MoveenSquad self-test gated
+
+- Repo `teretzdev/sable-wake`, branch `freebuff/7f2dd0103870ed9a7877df8a-moveen-gate` (based on `main` `330d23c`; the old chat branch stopped at `9965709` and does not contain the Moveen files), commit `78869c3`.
+- `MoveenSquadSelfTest` ran on every Play of `MoveenSquad.unity` and moved the squad, so the parked boot state was hidden. New `runOnStart` switch (Inspector: **Run On Start**, off by default) plus `-moveenSquadSelfTest` on the command line; `Start` logs that the test is gated, disables the component and yields. To run the test: tick **Run On Start** on `Squad SelfTest` and press Play.
+- The saved scene and prefabs are unchanged (`AGENTS.md`: no hand edits to scene YAML). Check: Roslyn 4.8 syntax parse of `MoveenSquadSelfTest.cs` and `MoveenEmeraldBuilder.cs` passes, 0 errors. Not compiled or run in Unity Play mode.
